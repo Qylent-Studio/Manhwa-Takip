@@ -7,7 +7,7 @@
 [Setup]
 AppId={{82E373D8-135A-40DE-95E7-017E01DE4392}
 AppName=Manhwa Takip
-AppVersion=0.10.0
+AppVersion=0.11.0
 AppPublisher=Qylent Studio
 DefaultDirName={localappdata}\Programs\ManhwaTakip
 DefaultGroupName=Manhwa Takip

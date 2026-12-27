@@ -23,7 +23,7 @@ import urllib.request
 
 TEXT_FIELDS = ["title", "url", "lastChapter", "status", "opinion", "likedReason", "dislikedReason", "dropReason", "notes"]
 FIELDS = TEXT_FIELDS + ["categories"]
-STATUSES = ["PLANNED", "READING", "PAUSED", "DROPPED", "COMPLETED"]
+STATUSES = ["PLANNED", "READING", "PAUSED", "DROPPED", "COMPLETED", "ONGOING"]
 OPINIONS = ["UNSET", "LIKED", "DISLIKED"]
 MAX_BYTES = 8 * 1024 * 1024
 

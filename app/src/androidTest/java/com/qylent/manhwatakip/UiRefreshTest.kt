@@ -38,7 +38,7 @@ class UiRefreshTest {
             onView(withHint("Mesaj, seri adı veya bağlantısı")).perform(replaceText("Korunan taslak"), closeSoftKeyboard())
             onView(withContentDescription("Gezinme: AI")).perform(click())
             onView(withHint("Mesaj, seri adı veya bağlantısı")).check(matches(withText("Korunan taslak")))
-            pressBack(); pressBack()
+            pressBack()
             onView(withHint("Seri ara")).check(matches(isDisplayed()))
         }
     }

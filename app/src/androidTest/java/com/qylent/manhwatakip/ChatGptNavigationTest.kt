@@ -24,7 +24,7 @@ class ChatGptNavigationTest {
             onView(withContentDescription("Gezinme: AI")).perform(click())
             onView(withContentDescription("AI sohbeti")).perform(click())
             onView(withHint("Mesaj, seri adı veya bağlantısı")).perform(replaceText("Paylaşımdan dönen taslak"), closeSoftKeyboard())
-            onView(withText("AI Paylaşımı")).perform(scrollTo(), click())
+            onView(withContentDescription("AI ile paylaş")).perform(click())
             onView(withText("Listemi ver")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Yeni seri öner")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Özet çıkar")).perform(scrollTo()).check(matches(isDisplayed()))

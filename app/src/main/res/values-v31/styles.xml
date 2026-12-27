@@ -1,0 +1,10 @@
+<resources>
+    <style name="GlassDialog" parent="GlassDialogBase">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">24dp</item>
+    </style>
+    <style name="GlassDialogDark" parent="GlassDialogDarkBase">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">24dp</item>
+    </style>
+</resources>

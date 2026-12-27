@@ -5,17 +5,26 @@ etmek için geliştirilen açık kaynak uygulama.
 
 ## Sürüm ve indirme durumu
 
-Güncel Android sürümü: **0.10.1**; Windows sürümü: **0.10.0**. Paketler
+Güncel Android ve Windows sürümü: **0.11.0**. Paketler
 [GitHub Releases](https://github.com/Qylent-Studio/Manhwa-Takip/releases)
 sayfasından indirilir:
 
-- `Manhwa-Takip-0.10.1.apk` — Android 8 (API 26) ve üzeri. Release anahtarıyla
+- `Manhwa-Takip-0.11.0.apk` — Android 8 (API 26) ve üzeri. Release anahtarıyla
   imzalanmıştır; mevcut debug kurulumunun üzerine kurulamayabilir. Ayrıntı:
   [Veri güvenliği ve güncelleme](#veri-güvenliği-ve-güncelleme).
-- `Setup.exe` — Windows 11, **0.10.0 (değişmedi)**. Python/Tk ve Pillow çalışma ortamı paket içindedir;
+- `Setup.exe` — Windows 11. Python/Tk ve Pillow çalışma ortamı paket içindedir;
   ayrıca Python kurmayın. Paket imzasızdır; SmartScreen uyarısı görülebilir.
 - Her iki dosyanın yanında bir `.sha256` dosyası yayımlanır. Çalıştırmadan veya
   kurmadan önce indirdiğiniz dosyanın SHA-256 değerini bu dosyayla karşılaştırın.
+
+### 0.11.0 ile gelenler
+
+- **Devam ediyor** okuma durumu, günlük yeni bölüm kontrolü ve bildirim.
+- Serinin sitesinden son bölüm, toplam bölüm sayısı ve yayın durumu (sürüyor / tamamlandı).
+- Yalnızca renk değil, yüzeyleriyle tasarlanmış **Apple Liquid Glass** teması.
+- Alt çubukta seçilen sekmeye kayan işaret; ekranlar gidilen yöne göre sağa veya sola kayar.
+- Telefonda **Devam ediyor** kullanıyorsanız Windows uygulamasını da 0.11.0 yapın;
+  eski Windows sürümü bu durumu tanımaz.
 
 Kaynak kodu da aynı depoda yayımlanır; derleme adımları aşağıda.
 
@@ -34,8 +43,14 @@ Kaynak kodu da aynı depoda yayımlanır; derleme adımları aşağıda.
 - Kaynak bağlantıları ve kapaklarla çalışma; kaynaklara erişim dış sitelerin
   davranışına ve erişilebilirliğine bağlıdır.
 - **Devam et** açılış ekranı: son okunan seri, sıradakiler ve tüm liste.
-- Seri bağlantılarından otomatik kaydedilen ve AI paylaşımında örnek olarak
-  gösterilen **Siteler** listesi.
+- Okunan, tamamlanan, ara verilen ve bırakılan serilerden kendiliğinden dolan,
+  site logolarını gösteren ve AI paylaşımında örnek olarak giden **Siteler** listesi.
+- **Bölüm takibi** (Ayarlar): **Devam ediyor** durumundaki serilerin sayfasına her gün
+  seçtiğiniz saatte (varsayılan 19:00) bakar, yeni bölüm çıkınca bildirim gönderir. Var olan
+  bir kategoriyi topluca bu duruma alabilir, istediğiniz an elle kontrol edebilirsiniz.
+  Android pil tasarrufu nedeniyle kontrolü seçilen saatten biraz sonra yapabilir.
+- Kartlarda okunan ve sitedeki son bölüm birlikte görünür (ör. `Bölüm 12 / 103`).
+  Toplam sayı, site sayfasında bulunabildiğinde detay ekranında gösterilir.
 - Yerel veri ve yedekleme akışı.
 - Sade Android ayarları: üstte tema, günlük görünüm/kütüphane/yedekleme grupları;
   AI ve bilgisayar bağlantıları açılır **Gelişmiş** bölümündedir.
@@ -87,6 +102,8 @@ Durum, bölüm, notlar ve diğer isteğe bağlı alanları siz seçersiniz.
 
 - Webtoonhatti ve Manga-TR erişiminde HTTP 403 görülebilir. Uygulama, kaynağın
   erişim kısıtlamasını kaldırmayı garanti etmez.
+- Bölüm sayısı ve yayın durumu seri sayfasından okunur; sayfa engelliyse, silinmişse veya
+  bölümleri listelemiyorsa bilgi gelmez ve son bilinen değer korunur.
 - Turkmanga'dan gelen kapak bağlantıları geçersiz olabilir.
 - PC tarafında WebP kapak işleme Pillow ile yapılır; bozuk veya erişilemeyen
   bir görsel yine de yüklenemeyebilir.

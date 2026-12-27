@@ -45,7 +45,7 @@ class CoverFetcher(private val web: PublicWebClient = PublicWebClient(), private
             }
             return URI(uri.scheme, null, uri.host, -1, path, null, null).toASCIIString()
         }
-        private fun attributes(tag: String): Map<String, String> = Regex("""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""").findAll(tag).associate {
+        internal fun attributes(tag: String): Map<String, String> = Regex("""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""").findAll(tag).associate {
             it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues.drop(2).firstOrNull { value -> value.isNotEmpty() }.orEmpty()
                 .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
         }

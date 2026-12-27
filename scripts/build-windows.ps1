@@ -1,7 +1,7 @@
 param(
     [string]$BuildPython = (Join-Path $PSScriptRoot '../.superpowers/sdd/public-release/build-venv/Scripts/python.exe'),
     [string]$Iscc = (Join-Path $env:LOCALAPPDATA 'Temp/opencode/manhwa-release-tools/InnoSetup7/ISCC.exe'),
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '../artifacts/windows-0.10.0')
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '../artifacts/windows-0.11.0')
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -66,7 +66,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Portable launcher compilation failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Isolated runtime/launcher self-test failed.' }
 & $BuildPython -B (Join-Path $PSScriptRoot 'release_manifest.py') $payload
 if ($LASTEXITCODE -ne 0) { throw 'Payload privacy gate failed.' }
-$metadata = @{ version='0.10.0'; python=$info.version; dependencies=$info.deps; embeddedZipSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash; pythonPublisher=$signature.SignerCertificate.Subject; pythonSignature=[string]$signature.Status; compilerPublisher=$compilerSignature.SignerCertificate.Subject; windowsSigning='unsigned'; adb='not bundled; install official Android platform-tools separately' }
+$metadata = @{ version='0.11.0'; python=$info.version; dependencies=$info.deps; embeddedZipSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash; pythonPublisher=$signature.SignerCertificate.Subject; pythonSignature=[string]$signature.Status; compilerPublisher=$compilerSignature.SignerCertificate.Subject; windowsSigning='unsigned'; adb='not bundled; install official Android platform-tools separately' }
 $metadata | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $output 'build-metadata.json') -Encoding UTF8
 & $Iscc ('/DPayloadDir=' + $payload) ('/DOutputDir=' + $output) (Join-Path $root 'companion/setup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }

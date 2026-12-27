@@ -34,8 +34,16 @@ object ReadingSites {
 
     fun select(sites: List<ReadingSite>, host: String, selected: Boolean) = sites.map { if (it.host == host) it.copy(selected = selected) else it }
 
-    fun fromSeries(entries: List<Series>): List<ReadingSite> = entries.mapNotNull { host(it.url) }.distinct().map { ReadingSite(it) }
-    fun counts(entries: List<Series>): Map<String, Int> = entries.mapNotNull { host(it.url) }.groupingBy { it }.eachCount()
+    /** Started series per site and status; a series that is only planned does not make its site an example. */
+    fun counts(entries: List<Series>): Map<String, Map<ReadingStatus, Int>> = entries.filter { it.status != ReadingStatus.PLANNED }
+        .mapNotNull { entry -> host(entry.url)?.let { it to entry.status } }
+        .groupBy({ it.first }, { it.second }).mapValues { (_, statuses) -> statuses.groupingBy { it }.eachCount() }
+    fun fromSeries(entries: List<Series>): List<ReadingSite> = counts(entries).keys.map { ReadingSite(it) }
+    fun mostRead(sites: List<ReadingSite>, entries: List<Series>): List<ReadingSite> =
+        counts(entries).let { counts -> sites.sortedByDescending { counts[it.host]?.values?.sum() ?: 0 } }
+    fun usage(counts: Map<ReadingStatus, Int>): String = if (counts.isEmpty()) "okunan seri yok" else "${counts.values.sum()} seri: " +
+        listOf(ReadingStatus.READING, ReadingStatus.ONGOING, ReadingStatus.COMPLETED, ReadingStatus.PAUSED, ReadingStatus.DROPPED).filter { it in counts }
+            .joinToString { "${counts[it]} ${it.label.lowercase(Locale.forLanguageTag("tr-TR"))}" }
 
     fun encode(sites: List<ReadingSite>) = JSONArray().apply { sites.forEach { put(JSONObject().put("host", it.host).put("selected", it.selected)) } }
     fun decode(data: JSONArray): List<ReadingSite> {
@@ -55,11 +63,12 @@ object ReadingSites {
             ". Bunlar okuduğum sitelerden örneklerdir: önce bunları kontrol et, ama bunlarla sınırlı kalma; benzer ücretsiz Türkçe siteleri de araştır. "
 }
 
-/** Call on the library executor: every write to the list happens there. */
+/** Most read first. Call on the library executor: every write to the list happens there. */
 fun LibraryApplication.rememberSites(entries: List<Series>): List<ReadingSite> {
     val preferences = AppPreferences(this)
     val saved = preferences.sites
     return ReadingSites.merge(saved, ReadingSites.fromSeries(entries)).also { if (it != saved) preferences.sites = it }
+        .let { ReadingSites.mostRead(it, entries) }
 }
 
 /** Call on the library executor. */

@@ -1,6 +1,6 @@
 # Manhwa Takip Bilgisayar
 
-## Windows dağıtım paketi (0.10.0)
+## Windows dağıtım paketi (0.11.0)
 
 `Setup.exe` kullanıcı başına, yönetici izni istemeden `%LOCALAPPDATA%\Programs\ManhwaTakip` altına kurar. Paket Python/Tkinter/Pillow/pystray/six içerir; sistem Python'u gerekmez. ADB dahil değildir: USB için Google'ın resmî Android platform-tools paketini ayrıca `%LOCALAPPDATA%\Android\Sdk\platform-tools` altına kur. Python dosyalarını doğrudan çalıştırmak yerine **Manhwa Takip.exe** kullan; bu başlatıcı paket yolunu ve izole `-I` modunu seçer. MCP yapılandırma yardımcısı da paketli konsol Python'u ve `-I` kullanır.
 
@@ -8,7 +8,7 @@ Kurulum/eşleştirme otomatik anahtar üretmez, mevcut anahtarı değiştirmez, 
 
 Kullanıcı verileri `%LOCALAPPDATA%\ManhwaTakipCompanion\data`, anahtar/özel bağlantı ayarları `%LOCALAPPDATA%\ManhwaTakip` altında kalır; güncelleme/kaldırıcı bu klasörleri silmez. Uygulama kaldırılmadan önce tepsiden **Tamamen çık** seç. Setup/başlatıcı Windows kod imzası içermez. Temiz Windows VM'de gerçek kurulum/yükseltme/kaldırma kabulü ayrı yayın kapısıdır; yalnızca payload self-test'i bu kabulün yerine geçmez.
 
-Derleme: temiz, sabitlenmiş build venv'i ve resmî Inno Setup 7.1.0 ile `scripts/build-windows.ps1`. Çıktı `artifacts/windows-0.10.0/Setup.exe`, SHA-256 ve byte/hash manifestidir. `scripts/check_windows_payload.py` izole geçici LOCALAPPDATA/PATH ile runtime, WebP alt süreci ve EXE self-test'ini kontrol eder.
+Derleme: temiz, sabitlenmiş build venv'i ve resmî Inno Setup 7.1.0 ile `scripts/build-windows.ps1`. Çıktı `artifacts/windows-0.11.0/Setup.exe`, SHA-256 ve byte/hash manifestidir. `scripts/check_windows_payload.py` izole geçici LOCALAPPDATA/PATH ile runtime, WebP alt süreci ve EXE self-test'ini kontrol eder.
 
 ## Kaynaktan geliştirici kurulumu
 

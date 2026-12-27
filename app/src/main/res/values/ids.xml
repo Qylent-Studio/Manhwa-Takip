@@ -1,4 +1,5 @@
 <resources>
     <item name="loading" type="id" />
     <item name="navigation_suppressed" type="id" />
+    <item name="navigation_floating" type="id" />
 </resources>

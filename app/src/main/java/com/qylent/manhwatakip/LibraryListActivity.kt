@@ -22,6 +22,7 @@ class LibraryListActivity : LibraryActivity() {
     private lateinit var empty: TextView
     private lateinit var adapter: SeriesAdapter
     private var entries = emptyList<Series>()
+    private var states = emptyMap<String, SiteState>()
     private lateinit var listFrame: FrameLayout
     private var libraryList: AbsListView? = null
     private val preferences by lazy { AppPreferences(this) }
@@ -78,7 +79,7 @@ class LibraryListActivity : LibraryActivity() {
         categories = RadioGroup(this).apply {
             orientation = RadioGroup.VERTICAL
             contentDescription = "Okuma durumu kategorileri"
-            listOf("Hepsi", "Okunacak", "Okunan", "Ara verilen", "Bırakılan", "Tamamlandı").forEachIndexed { index, label ->
+            listOf("Hepsi", "Okunacak", "Okunan", "Ara verilen", "Bırakılan", "Tamamlandı", "Devam ediyor").forEachIndexed { index, label ->
                 addView(RadioButton(this@LibraryListActivity).apply {
                     id = View.generateViewId(); text = label; tag = index
                     minHeight = with(Ui) { dp(48) }; setTextColor(Ui.green)
@@ -149,7 +150,7 @@ class LibraryListActivity : LibraryActivity() {
             customFilter = tag as? String
             filter()
         }
-        page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.LIBRARY) { !busy })
+        LibraryNavigation.attach(this, page, LibraryNavigation.Destination.LIBRARY, listFrame, { libraryList!! }) { !busy }
         onBackPressedDispatcher.addCallback(this, selectionBack)
         updateSelectionControls()
     }
@@ -179,14 +180,16 @@ class LibraryListActivity : LibraryActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    private fun reload() { io({ store.all().also { app.rememberSites(it) } to store.categoryDefinitions() }) { (records, definitions) ->
+    private fun reload() { io({ store.all().let { all -> app.rememberSites(all); Triple(all, store.categoryDefinitions(), app.watch.states(all)) } }) { (records, definitions, found) ->
+        states = found
         val names = definitions.map { it.name }
         entries = records
         if ((libraryList is GridView) != (preferences.viewMode == "grid")) showList()
         (libraryList as? GridView)?.numColumns = gridColumns()
         selectedIds.retainAll(records.map { it.id }.toSet())
         categories.setOnCheckedChangeListener(null)
-        while (categories.childCount > 6) categories.removeViewAt(6)
+        val fixed = ReadingStatus.entries.size + 1
+        while (categories.childCount > fixed) categories.removeViewAt(fixed)
         if (customFilter != null && names.none { CategoryNames.key(it) == CategoryNames.key(customFilter!!) }) customFilter = null
         definitions.forEach { definition ->
             val name = definition.name
@@ -196,7 +199,7 @@ class LibraryListActivity : LibraryActivity() {
                 buttonTintList = android.content.res.ColorStateList.valueOf(Ui.categoryColor(definition.colorId))
             })
         }
-        val chosen = if (customFilter == null) selectedFilter else 6 + names.indexOfFirst { CategoryNames.key(it) == CategoryNames.key(customFilter!!) }
+        val chosen = if (customFilter == null) selectedFilter else fixed + names.indexOfFirst { CategoryNames.key(it) == CategoryNames.key(customFilter!!) }
         categories.check(categories.getChildAt(chosen).id)
         categories.setOnCheckedChangeListener { group, id ->
             val tag = group.findViewById<View>(id)?.tag
@@ -225,8 +228,11 @@ class LibraryListActivity : LibraryActivity() {
         val compactSelection = selecting && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         libraryHeaderViews.forEach { it.visibility = if (compactSelection) View.GONE else View.VISIBLE }
         page.findViewWithTag<View>("libraryNavigation")?.apply {
-            setTag(R.id.navigation_suppressed, compactSelection)
-            visibility = if (compactSelection) View.GONE else View.VISIBLE
+            // The floating glass bar would cover the edit button.
+            val hidden = compactSelection || selecting && Ui.tokens.glass
+            if (hidden != (getTag(R.id.navigation_suppressed) == true)) page.requestApplyInsets()
+            setTag(R.id.navigation_suppressed, hidden)
+            visibility = if (hidden) View.GONE else View.VISIBLE
         }
         selectionHeader.visibility = if (selecting) View.VISIBLE else View.GONE
         selectedEdit.visibility = if (selecting) View.VISIBLE else View.GONE
@@ -251,6 +257,7 @@ class LibraryListActivity : LibraryActivity() {
             horizontalSpacing = with(Ui) { dp(8) }; verticalSpacing = with(Ui) { dp(10) }
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
         } else ListView(this).apply { divider = null; dividerHeight = with(Ui) { dp(10) } }
+        list.clipToPadding = false; list.setPadding(0, 0, 0, libraryList?.paddingBottom ?: 0)
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ -> openSeries(adapter.items[position]) }
         libraryList = list
@@ -406,10 +413,11 @@ class LibraryListActivity : LibraryActivity() {
             body.addView(Ui.text(this@LibraryListActivity, entry.title, if (grid) 12f else 16f, true).apply {
                 maxLines = 2; minLines = if (grid) 2 else 1; ellipsize = TextUtils.TruncateAt.END
             })
-            body.addView(Ui.text(this@LibraryListActivity, entry.status.label, if (grid) 10f else 12f, true).apply {
+            val fresh = if (entry.status == ReadingStatus.ONGOING) ChapterWatch.unread(entry, states[entry.id]) else 0
+            body.addView(Ui.text(this@LibraryListActivity, if (fresh > 0) "$fresh yeni bölüm" else entry.status.label, if (grid) 10f else 12f, true).apply {
                 setTextColor(Ui.green); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = with(Ui) { dp(4) } })
-            val chapter = if (entry.lastChapter.isBlank()) getString(R.string.chapter_missing) else getString(R.string.chapter_number, entry.lastChapter)
+            val chapter = ChapterWatch.position(this@LibraryListActivity, entry, states[entry.id])
             body.addView(Ui.text(this@LibraryListActivity, chapter, if (grid) 10f else 12f).apply { setTextColor(Ui.muted); maxLines = 2; setPadding(0, with(Ui) { dp(4) }, 0, 0) })
             val markers = listOfNotNull("Favori".takeIf { entry.favorite }, "Sabit".takeIf { entry.pinned }, entry.opinion.label.takeUnless { entry.opinion == Opinion.UNSET })
             if (markers.isNotEmpty()) body.addView(Ui.text(this@LibraryListActivity, markers.joinToString(" · "), 12f).apply { setTextColor(Ui.muted) })

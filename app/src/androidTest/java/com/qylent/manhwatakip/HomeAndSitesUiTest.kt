@@ -27,7 +27,7 @@ class HomeAndSitesUiTest {
 
     @Test fun linkedSiteIsSavedAndOnlyItsAddressIsShared() {
         val key = System.nanoTime().toString()
-        val row = app.store.save(Series(title = "Site örneği $key", url = "https://site$key.example.org/private/path"))
+        val row = app.store.save(Series(title = "Site örneği $key", url = "https://site$key.example.org/private/path", status = ReadingStatus.READING))
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 onView(withContentDescription("Gezinme: Siteler")).perform(click())

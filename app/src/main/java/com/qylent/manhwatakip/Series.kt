@@ -7,7 +7,9 @@ import java.math.BigDecimal
 import java.text.Normalizer
 
 enum class ReadingStatus(val label: String) {
-    PLANNED("Okunacak"), READING("Okunuyor"), PAUSED("Ara verildi"), DROPPED("Bırakıldı"), COMPLETED("Tamamlandı")
+    PLANNED("Okunacak"), READING("Okunuyor"), PAUSED("Ara verildi"), DROPPED("Bırakıldı"), COMPLETED("Tamamlandı"),
+    /** Caught up with a series that still gets chapters; last, because saved positions depend on this order. */
+    ONGOING("Devam ediyor")
 }
 enum class Opinion(val label: String) { UNSET("Belirtilmedi"), LIKED("Sevdim"), DISLIKED("Sevmedim") }
 

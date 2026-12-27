@@ -46,4 +46,14 @@ class ThemeCatalogTest {
     @Test fun unknownThemeFallsBackToClassic() {
         assertEquals(ThemeCatalog.resolve("classic", true, null), ThemeCatalog.resolve("legacy", true, null))
     }
+
+    @Test fun glassTextIsReadableOnEveryLight() {
+        for (dark in listOf(false, true)) for (accent in listOf(null, 0xffffff00.toInt(), 0xff000080.toInt(), 0xffd54179.toInt())) {
+            val t = ThemeCatalog.resolve("liquid_glass", false, accent, dark)
+            assertTrue(t.glass)
+            val backs = t.glow + t.paper + t.glow.map { ThemeCatalog.mix(t.panel, it, Glass.PANE) } + t.glow.map { ThemeCatalog.mix(t.userBubble, it, Glass.PANE) }
+            for (back in backs) for (ink in listOf(t.ink, t.muted, t.actionInk)) assertTrue("$dark ${Integer.toHexString(ink)} on ${Integer.toHexString(back)}", ThemeCatalog.contrast(ink, back) >= 4.5)
+        }
+        assertFalse(ThemeCatalog.resolve("midnight_ink", true, null).glass)
+    }
 }

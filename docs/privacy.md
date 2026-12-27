@@ -14,6 +14,15 @@ Kaynak bağlantılarını açmak veya uzak kapakları almak ilgili sitelere ağ
 istekleri gönderilmesine neden olabilir. Bu sitelerin gizlilik koşulları ve
 erişim kısıtlamaları kendilerine aittir. Yerel veri kullanımı, uygulamanın
 hiç ağ isteği yapmadığı anlamına gelmez.
+Siteler listesindeki logolar, liste açıldığında doğrudan ilgili sitenin kendisinden
+alınır ve telefonda önbelleğe konur; arada bir logo servisi kullanılmaz.
+
+Bölüm takibi, son bölümü öğrenmek için serinin kayıtlı sayfasını doğrudan ilgili siteden ister:
+**Devam ediyor** durumundaki seriler için günde bir kez, bir serinin detayını açtığınızda (günde en
+fazla bir kez kendiliğinden) ve siz elle kontrol başlattığınızda. Arada bir sunucu yoktur; site,
+her ziyarette olduğu gibi IP adresinizi görür. Günlük kontrolü **Ayarlar > Bölüm takibi**
+ekranından kapatabilirsiniz. Bildirim izni yalnızca yeni bölüm haberi için, yeniden başlatma
+izni günlük kontrolün telefon yeniden açıldığında sürmesi için kullanılır.
 
 ## GPT ve JSON
 
@@ -22,7 +31,7 @@ Uygulama verilerinizi GPT'ye otomatik olarak yüklemez. GPT kullanımı ve JSON
 AI hizmetine gönderdiğiniz içerik o hizmetin koşullarına tabidir.
 
 AI dışa paylaşımında `title` zorunludur. Varsayılan olarak eser adları ve kayıtlı
-örnek sitelerin adresleri (ör. `example.org`) paylaşılır; siteler seri bağlantılarınızdan
+örnek sitelerin adresleri (ör. `example.org`) paylaşılır; siteler okumaya başladığınız serilerin bağlantılarından
 yerel olarak türetilir ve tek tek kapatılabilir. Tam seri bağlantısı yalnızca
 **Bağlantı** alanını seçerseniz gider.
 Ek alanlar isteğe bağlıdır; göndermeden önce seçimi ve dosyayı inceleyin.

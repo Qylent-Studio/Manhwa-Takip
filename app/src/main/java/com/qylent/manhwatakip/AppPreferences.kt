@@ -36,6 +36,16 @@ class AppPreferences(context: Context, name: String = "application") {
     var sites: List<ReadingSite>
         get() = prefs.getString("sites", null)?.let { value -> runCatching { ReadingSites.decode(org.json.JSONArray(value)) }.getOrNull() } ?: emptyList()
         set(value) { check(prefs.edit().putString("sites", ReadingSites.encode(value).toString()).commit()) }
+    var watchEnabled: Boolean
+        get() = prefs.getBoolean("watchEnabled", true)
+        set(value) { check(prefs.edit().putBoolean("watchEnabled", value).commit()) }
+    /** Minute of the day for the daily chapter check. */
+    var watchMinute: Int
+        get() = prefs.getInt("watchMinute", 19 * 60)
+        set(value) { require(value in 0 until 24 * 60); check(prefs.edit().putInt("watchMinute", value).commit()) }
+    var notificationsAsked: Boolean
+        get() = prefs.getBoolean("notificationsAsked", false)
+        set(value) { check(prefs.edit().putBoolean("notificationsAsked", value).commit()) }
     internal fun saveAppearance(selection: AppearanceSelection) {
         check(prefs.edit().putString("appearance", selection.encode().toString()).commit())
     }
@@ -47,6 +57,8 @@ class AppPreferences(context: Context, name: String = "application") {
         gridColumns?.let { put("gridColumns", it) }
         if (prefs.contains("appearance")) put("appearance", appearance().encode())
         if (prefs.contains("language")) put("language", language)
+        if (prefs.contains("watchEnabled")) put("watchEnabled", watchEnabled)
+        if (prefs.contains("watchMinute")) put("watchMinute", watchMinute)
         if (prefs.contains("sites")) put("sites", ReadingSites.encode(sites))
     }
     fun missingBackupFields(data: org.json.JSONObject) = data.keys().asSequence().count { !prefs.contains(it) }
@@ -61,6 +73,8 @@ class AppPreferences(context: Context, name: String = "application") {
             edit.putString("appearance", AppearanceSelection.from(it.toString()).encode().toString())
         }
         if (!prefs.contains("language") && data.optString("language") in AppLocale.selections) edit.putString("language", data.getString("language"))
+        if (data.has("watchEnabled") && !prefs.contains("watchEnabled")) edit.putBoolean("watchEnabled", data.getBoolean("watchEnabled"))
+        if (data.has("watchMinute") && !prefs.contains("watchMinute")) edit.putInt("watchMinute", data.getInt("watchMinute"))
         if (data.has("sites")) edit.putString("sites", ReadingSites.encode(ReadingSites.merge(sites, ReadingSites.decode(data.getJSONArray("sites")))).toString())
         check(edit.commit())
     }
@@ -70,6 +84,8 @@ class AppPreferences(context: Context, name: String = "application") {
             require(data.get("descending") is Boolean && data.get("favoritesOnly") is Boolean) { "Yedekte görünüm ayarları geçersiz." }
             require(!data.has("gridColumns") || data.get("gridColumns") is Int && data.getInt("gridColumns") in 2..3) { "Yedekte kart sayısı geçersiz." }
             require(!data.has("textSize") || data.get("textSize") in listOf("normal", "large", "extra_large")) { "Yedekte yazı boyutu geçersiz." }
+            require(!data.has("watchEnabled") || data.get("watchEnabled") is Boolean) { "Yedekte bölüm takibi ayarı geçersiz." }
+            require(!data.has("watchMinute") || data.get("watchMinute") is Int && data.getInt("watchMinute") in 0 until 24 * 60) { "Yedekte kontrol saati geçersiz." }
             if (data.has("sites")) ReadingSites.decode(requireNotNull(data.optJSONArray("sites")) { "Yedekte site listesi geçersiz." })
         }
     }

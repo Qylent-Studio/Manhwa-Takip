@@ -23,8 +23,12 @@
     <string name="reading_history">Okuma geçmişi</string>
     <string name="nav_description">Gezinme: %1$s</string>
     <string name="chat_title">AI sohbeti</string>
+    <string name="ai_share_title">AI ile paylaş</string>
+    <string name="ai_chat_tab">Sohbet</string>
+    <string name="ai_share_tab">Paylaş</string>
     <string name="ai_settings_title">AI ayarları</string>
     <string name="chat_tools">Sohbet araçları</string>
     <string name="cover_refresh">Kapağı getir / yenile</string>
     <string name="back">Geri</string>
+    <string name="chapter_on_site">Sitede son bölüm %1$s</string>
 </resources>

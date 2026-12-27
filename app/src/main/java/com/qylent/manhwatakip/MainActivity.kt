@@ -21,6 +21,7 @@ class MainActivity : LibraryActivity() {
     private lateinit var results: LinearLayout
     private lateinit var search: EditText
     private var entries: List<Series>? = null
+    private var states = emptyMap<String, SiteState>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +36,7 @@ class MainActivity : LibraryActivity() {
         column.addView(search)
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { column.addView(it) }
         Ui.watch(search) { showResults() }
-        page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.HOME) { !busy })
+        LibraryNavigation.attach(this, page, LibraryNavigation.Destination.HOME, column.parent as View) { !busy }
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("search", search.text.toString())
@@ -46,16 +47,20 @@ class MainActivity : LibraryActivity() {
     private fun reload() = io({
         val all = store.all()
         (application as LibraryApplication).rememberSites(all)
-        all to HomeShelf.from(all, store.lastReadTimes(), store.readingOrder())
-    }) { (all, shelf) ->
-        entries = all
+        val states = (application as LibraryApplication).watch.states(all)
+        val fresh = all.filter { ChapterWatch.unread(it, states[it.id]) > 0 }.mapTo(mutableSetOf()) { it.id }
+        Triple(all, states, HomeShelf.from(all, store.lastReadTimes(), store.readingOrder(), fresh))
+    }) { (all, found, shelf) ->
+        entries = all; states = found
         actionButtons.clear()
-        showCurrent(shelf.current); showNext(shelf.next); showResults()
+        showCurrent(shelf.current); showNext(shelf.next); showWatch(all); showResults()
     }
 
     private fun add() { if (!busy) startActivity(Intent(this, EditActivity::class.java)) }
     private fun open(entry: Series) { startActivity(Intent(this, DetailActivity::class.java).putExtra("seriesId", entry.id)) }
-    private fun chapter(entry: Series) = if (entry.lastChapter.isBlank()) getString(R.string.chapter_missing) else getString(R.string.chapter_number, entry.lastChapter)
+    private fun chapter(entry: Series) = listOfNotNull(
+        ChapterWatch.position(this, entry, states[entry.id]),
+        ChapterWatch.unread(entry, states[entry.id]).takeIf { it > 0 && entry.status == ReadingStatus.ONGOING }?.let { "$it yeni" }).joinToString(" · ")
     private fun site(entry: Series) = ReadingSites.host(entry.url)?.let(ReadingSites::name)
 
     private fun showCurrent(entry: Series?) {
@@ -99,6 +104,14 @@ class MainActivity : LibraryActivity() {
             }, LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) })
         }
         next.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) })
+    }
+
+    private fun showWatch(all: List<Series>) {
+        val waiting = all.filter { it.status == ReadingStatus.ONGOING }
+        if (waiting.isEmpty()) return
+        val fresh = waiting.count { ChapterWatch.unread(it, states[it.id]) > 0 }
+        Ui.gap(this, next, 14)
+        next.addView(Ui.button(this, if (fresh > 0) "Devam ediyor · $fresh seride yeni bölüm" else "Devam ediyor · ${waiting.size} seri takipte") { startActivity(Intent(this, WatchActivity::class.java)) })
     }
 
     private fun showResults() {

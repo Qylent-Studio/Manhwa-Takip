@@ -44,7 +44,7 @@ class ChatGptActivity : LibraryActivity() {
         var statusFilter = 0
         var mode = ChatGptMode.RECOMMEND
         var sites: List<ReadingSite> = emptyList()
-        var siteCounts: Map<String, Int> = emptyMap()
+        var siteCounts: Map<String, Map<ReadingStatus, Int>> = emptyMap()
         var shareWhenReady = false
         var pendingZip: ByteArray? = null
         private var outputSource: Source? = null
@@ -99,7 +99,7 @@ class ChatGptActivity : LibraryActivity() {
     private lateinit var siteList: LinearLayout
     private lateinit var outputPanel: LinearLayout
     private lateinit var shareButton: android.widget.Button
-    private var shownSites: Pair<List<String>, Map<String, Int>>? = null
+    private var shownSites: Pair<List<String>, Map<String, Map<ReadingStatus, Int>>>? = null
     private var previewDialog: AlertDialog? = null
     private var bindingInput = false
     private val outputButtons = mutableListOf<android.widget.Button>()
@@ -128,10 +128,9 @@ class ChatGptActivity : LibraryActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shell("AI ile paylaş", back = false)
+        shell(getString(R.string.ai_share_title), back = false)
         if (state.draft.isEmpty()) state.draft = savedInstanceState?.getString("draft") ?: ""
-        (page.getChildAt(0) as LinearLayout).addView(Ui.button(this, "Sohbet") { startActivity(Intent(this, AiActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
-            .apply { contentDescription = getString(R.string.chat_title); textSize = 13f; actionButtons.add(this) })
+        page.addView(LibraryNavigation.aiSwitch(this, sharing = true) { !state.busy })
         val column = Ui.scroll(this, page)
         var parent = column
         fun action(label: String, primary: Boolean = false, block: () -> Unit) = Ui.button(this, label, primary, block).also { button ->
@@ -187,7 +186,7 @@ class ChatGptActivity : LibraryActivity() {
         }
 
         Ui.section(this, column, "3. Örnek siteler")
-        column.addView(Ui.text(this, "Serilerinin bağlantılarından kaydedildi. Yalnızca site adresi gider.", 13f).apply { setTextColor(Ui.muted) })
+        column.addView(Ui.text(this, "Okuduğun, tamamladığın, ara verdiğin ve bıraktığın serilerden dolar. Yalnızca site adresi gider.", 13f).apply { setTextColor(Ui.muted) })
         Ui.gap(this, column, 10)
         siteList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { column.addView(it) }
         action("Siteleri düzenle") { LibraryNavigation.open(this, LibraryNavigation.Destination.SITES) }
@@ -315,8 +314,8 @@ class ChatGptActivity : LibraryActivity() {
         val shown = state.sites.map { it.host } to state.siteCounts
         if (shown != shownSites) {
             shownSites = shown; siteList.removeAllViews()
-            if (state.sites.isEmpty()) siteList.addView(Ui.text(this, "Henüz site yok. Bir seriye okuma bağlantısı eklediğinde sitesi burada görünür.", 14f).apply { setPadding(0, 0, 0, with(Ui) { dp(10) }) })
-            state.sites.forEach { site -> siteList.addView(Ui.siteRow(this, site, state.siteCounts[site.host] ?: 0) { selectSite(site.host, it) }) }
+            if (state.sites.isEmpty()) siteList.addView(Ui.text(this, "Henüz site yok. Bağlantısı olan bir seriyi okumaya başladığında sitesi burada görünür.", 14f).apply { setPadding(0, 0, 0, with(Ui) { dp(10) }) })
+            state.sites.forEach { site -> siteList.addView(Ui.siteRow(this, site, state.siteCounts[site.host].orEmpty()) { selectSite(site.host, it) }) }
         }
         val selected = state.sites.filter { it.selected }.mapTo(mutableSetOf()) { it.host }
         Ui.siteBoxes(siteList).forEach { it.isChecked = it.tag in selected; it.isEnabled = !state.busy }
@@ -344,7 +343,7 @@ class ChatGptActivity : LibraryActivity() {
     }
     private fun render() {
         if (!::input.isInitialized) return
-        findViewById<ProgressBar>(R.id.loading).visibility = if (state.busy) View.VISIBLE else View.GONE
+        showLoading(state.busy)
         actionButtons.forEach { it.isEnabled = !state.busy }
         optionViews.forEach { it.isEnabled = !state.busy }
         outputButtons.forEach { it.isEnabled = !state.busy && state.output != null }

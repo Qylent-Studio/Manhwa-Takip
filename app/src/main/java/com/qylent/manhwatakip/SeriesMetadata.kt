@@ -54,7 +54,7 @@ class SeriesMetadataFetcher(private val web: PublicWebClient = PublicWebClient()
         internal fun attributes(tag: String): Map<String, String> = Regex("""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""").findAll(tag).associate {
             it.groupValues[1].lowercase(Locale.ROOT) to entities(it.groupValues.drop(2).firstOrNull(String::isNotEmpty).orEmpty())
         }
-        private fun text(value: String): String = entities(value.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
+        internal fun text(value: String): String = entities(value.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
         private fun title(value: String?): String? = value?.let(::text)?.takeIf { it.length in 1..200 }
         private fun safeLink(value: String?, page: String): String? = value?.takeIf(String::isNotBlank)?.let { runCatching { URI(page).resolve(it.trim()).toASCIIString().also(PublicWebClient::validateUrl) }.getOrNull() }
         internal fun parse(html: String, page: String): MetadataPage {

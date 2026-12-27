@@ -67,5 +67,5 @@ if __name__ == '__main__':
     if args.source: stage_sources(args.source, args.payload)
     else:
         hashes = validate(args.payload)
-        (args.payload / 'release-manifest.json').write_text(json.dumps({'version': '0.10.0', 'sha256': hashes}, indent=2), encoding='utf-8')
+        (args.payload / 'release-manifest.json').write_text(json.dumps({'version': '0.11.0', 'sha256': hashes}, indent=2), encoding='utf-8')
         print('PAYLOAD_MANIFEST_OK', len(hashes))

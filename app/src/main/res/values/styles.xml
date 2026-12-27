@@ -4,6 +4,7 @@
         <item name="android:colorAccent">#0563C1</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@style/ScreenAnimation</item>
         <item name="android:windowBackground">#EDF2F8</item>
     </style>
     <style name="AppTheme" parent="AppThemeBase" />
@@ -12,6 +13,34 @@
         <item name="android:colorAccent">#4CC7DF</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@style/ScreenAnimation</item>
         <item name="android:windowBackground">#0D1216</item>
+    </style>
+    <style name="AppThemeGlass" parent="AppTheme">
+        <item name="android:windowBackground">#E9ECFA</item>
+        <item name="android:colorAccent">#5A36A0</item>
+        <item name="android:alertDialogTheme">@style/GlassDialog</item>
+    </style>
+    <style name="AppThemeGlassDark" parent="AppThemeDark">
+        <item name="android:windowBackground">#0C0B16</item>
+        <item name="android:colorAccent">#CDB4FF</item>
+        <item name="android:alertDialogTheme">@style/GlassDialogDark</item>
+    </style>
+    <style name="GlassDialogBase" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/glass_dialog</item>
+        <item name="android:colorAccent">#5A36A0</item>
+    </style>
+    <style name="GlassDialogDarkBase" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/glass_dialog_dark</item>
+        <item name="android:colorAccent">#CDB4FF</item>
+    </style>
+    <style name="GlassDialog" parent="GlassDialogBase" />
+    <style name="GlassDialogDark" parent="GlassDialogDarkBase" />
+    <!-- Detail screens rise in and sink out; tabs pass their own cross-fade. -->
+    <style name="ScreenAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_rise_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/screen_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/screen_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_sink_out</item>
     </style>
 </resources>

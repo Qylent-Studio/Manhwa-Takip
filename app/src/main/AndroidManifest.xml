@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>
     <application
         android:name=".LibraryApplication"
@@ -16,6 +19,8 @@
         <activity android:name=".AiSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LibraryListActivity" android:exported="false" />
         <activity android:name=".SitesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".WatchActivity" android:exported="false" />
+        <service android:name=".ChapterWatchJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".AppSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ThemePickerActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

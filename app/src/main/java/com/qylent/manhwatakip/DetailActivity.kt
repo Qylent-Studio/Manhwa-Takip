@@ -20,6 +20,14 @@ class DetailActivity : LibraryActivity() {
         }
     }
 
+    /** Opening a series asks its site once a day, so the newest chapter and the total are there without a tap. */
+    private fun look(entry: Series) {
+        val app = application as LibraryApplication
+        looking = entry.id
+        app.networkExecutor.execute { runCatching { app.watch.check(entry) }; runOnUiThread { looking = null; if (!isDestroyed) reload() } }
+    }
+    private var looking: String? = null
+
     private fun render(entry: Series, definitions: List<CategoryDefinition>) {
         actionButtons.clear()
         shell("Seri detayı")
@@ -64,6 +72,15 @@ class DetailActivity : LibraryActivity() {
             column.addView(Ui.text(this, value.ifBlank { "Belirtilmedi" }).apply { setTextIsSelectable(true) })
         }
         field("Okuma durumu", entry.status.label)
+        if (entry.url.isNotBlank()) {
+            val state = app.watch.states(listOf(entry))[entry.id]
+            if (looking == null && app.watch.stale(state)) look(entry)
+            field("Sitede", if (looking != null) "Siteye bakılıyor…" else listOfNotNull(state?.latest?.takeIf(String::isNotEmpty)?.let { "Son bölüm $it" },
+                state?.total?.takeIf { it > 0 }?.let { "toplam $it bölüm" }, ChapterWatch.unread(entry, state).takeIf { it > 0 }?.let { "okumadığın $it bölüm var" },
+                state?.completed?.let { if (it) "seri tamamlandı" else "yayın sürüyor" }, state?.error?.takeIf(String::isNotEmpty)).joinToString(" · ").ifEmpty { "Henüz kontrol edilmedi" })
+            Ui.gap(this, column, 6)
+            column.addView(Ui.button(this, "Siteye yeniden bak") { if (looking == null) { look(entry); reload() } })
+        }
         if (entry.alternativeTitles.isNotEmpty()) field("Alternatif adlar", entry.alternativeTitles.joinToString("\n"))
         Ui.label(this, column, "Özel kategoriler")
         if (entry.categories.isEmpty()) column.addView(Ui.text(this, "Belirtilmedi"))

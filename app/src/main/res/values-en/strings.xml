@@ -23,8 +23,12 @@
     <string name="reading_history">Reading history</string>
     <string name="nav_description">Navigation: %1$s</string>
     <string name="chat_title">AI Chat</string>
+    <string name="ai_share_title">Share with AI</string>
+    <string name="ai_chat_tab">Chat</string>
+    <string name="ai_share_tab">Share</string>
     <string name="ai_settings_title">AI settings</string>
     <string name="chat_tools">Chat tools</string>
     <string name="cover_refresh">Find / refresh cover</string>
     <string name="back">Back</string>
+    <string name="chapter_on_site">Latest on site: %1$s</string>
 </resources>

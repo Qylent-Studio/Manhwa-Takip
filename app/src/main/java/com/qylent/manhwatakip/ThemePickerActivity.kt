@@ -30,13 +30,13 @@ class ThemePickerActivity : LibraryActivity() {
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(selected.paper)
+            background = Ui.backdrop(selected)
             addView(Ui.text(this@ThemePickerActivity, "Kütüphane önizlemesi", 18f, true).apply { setTextColor(selected.ink) })
             addView(Ui.text(this@ThemePickerActivity, "Kül Atlası · Bölüm 42", 16f).apply {
-                setTextColor(selected.muted); setBackgroundColor(selected.panel); setPadding(dp(8), dp(8), dp(8), dp(8))
+                setTextColor(selected.muted); background = Ui.surface(selected.panel, selected); setPadding(dp(12), dp(8), dp(12), dp(8))
             })
             addView(Ui.text(this@ThemePickerActivity, "Okumaya devam et", 14f, true).apply {
-                setTextColor(selected.onAccent); setBackgroundColor(selected.accent); setPadding(dp(8), dp(8), dp(8), dp(8))
+                setTextColor(selected.onAccent); background = Ui.surface(selected.accent, selected); setPadding(dp(12), dp(8), dp(12), dp(8))
             })
         })
         if (ThemeCatalog.supportsDarkVariant(draft.themeId)) {

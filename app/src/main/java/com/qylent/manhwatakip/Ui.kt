@@ -56,8 +56,8 @@ object Ui {
     }
 
     fun page(activity: Activity): LinearLayout = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL
-        setBackgroundColor(paper)
+        orientation = LinearLayout.VERTICAL; tag = "libraryPage"
+        background = backdrop()
         setPadding(activity.dp(20), activity.dp(12), activity.dp(20), activity.dp(12))
         setOnApplyWindowInsetsListener { view, insets ->
             val left: Int; val right: Int; val top: Int; val bottom: Int
@@ -75,12 +75,16 @@ object Ui {
                 @Suppress("DEPRECATION")
                 bottom = insets.systemWindowInsetBottom
             }
-            view.setPadding(activity.dp(20) + left, activity.dp(12) + top, activity.dp(20) + right, activity.dp(12) + bottom)
             val keyboard = if (Build.VERSION.SDK_INT >= 30) insets.isVisible(WindowInsets.Type.ime()) else bottom > activity.dp(120)
-            (view as ViewGroup).findViewWithTag<View>("libraryNavigation")?.let { nav ->
+            val bar = (view as ViewGroup).findViewWithTag<View>("libraryNavigation")
+            bar?.let { nav ->
                 nav.visibility = if (keyboard || nav.getTag(R.id.navigation_suppressed) == true) View.GONE
                     else if (view.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) View.INVISIBLE else View.VISIBLE
             }
+            // A floating bar carries the bottom distance itself, so the list can run to the edge of the screen.
+            val floating = bar?.getTag(R.id.navigation_floating) == true && bar.visibility != View.GONE
+            if (floating) bar!!.layoutParams = (bar.layoutParams as ViewGroup.MarginLayoutParams).apply { bottomMargin = activity.dp(12) + bottom }
+            view.setPadding(activity.dp(20) + left, activity.dp(12) + top, activity.dp(20) + right, if (floating) 0 else activity.dp(12) + bottom)
             insets
         }
     }
@@ -113,9 +117,13 @@ object Ui {
         setOnClickListener { action() }
     }
 
-    fun surface(color: Int = panel) = GradientDrawable().apply {
+    internal fun backdrop(tokens: ThemeTokens = this.tokens): android.graphics.drawable.Drawable =
+        if (tokens.glass) Glass.Backdrop(tokens) else android.graphics.drawable.ColorDrawable(tokens.paper)
+
+    fun surface(color: Int = panel): android.graphics.drawable.Drawable = surface(color, tokens)
+    internal fun surface(color: Int, tokens: ThemeTokens) = if (tokens.glass) Glass.surface(color, tokens) else GradientDrawable().apply {
         setColor(color); cornerRadius = tokens.radius
-        setStroke(1, rule)
+        setStroke(1, tokens.rule)
     }
 
     fun input(activity: Activity, hintText: String, limit: Int, multiline: Boolean = false) = EditText(activity).apply {
@@ -167,17 +175,21 @@ object Ui {
             }, null)
     }
 
-    /** One saved site: initial, name, address and a native check box on the right. */
-    fun siteRow(activity: Activity, site: ReadingSite, count: Int, toggled: (Boolean) -> Unit) = LinearLayout(activity).apply {
+    /** One saved site: logo (initial until it loads), name, address and a native check box on the right. */
+    fun siteRow(activity: Activity, site: ReadingSite, count: Map<ReadingStatus, Int>, toggled: (Boolean) -> Unit) = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL; background = surface()
         setPadding(activity.dp(12), activity.dp(4), activity.dp(8), activity.dp(4))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = activity.dp(8) }
         val name = ReadingSites.name(site.host)
-        addView(text(activity, name.take(1).uppercase(java.util.Locale.forLanguageTag("tr-TR")), 15f, true).apply {
-            gravity = Gravity.CENTER; background = surface(userBubble); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(activity.dp(34), activity.dp(34)))
+        addView(FrameLayout(activity).apply {
+            background = surface(userBubble); clipToOutline = true; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            val initial = text(activity, name.take(1).uppercase(java.util.Locale.forLanguageTag("tr-TR")), 15f, true).apply { gravity = Gravity.CENTER }
+            val logo = ImageView(activity)
+            addView(initial); addView(logo)
+            (activity.application as LibraryApplication).siteIcons.bind(activity, site.host) { logo.setImageBitmap(it); initial.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(activity.dp(36), activity.dp(36)))
         addView(CheckBox(activity).apply {
-            val detail = listOfNotNull(site.host.takeIf { it != name }, if (count > 0) "$count seri" else "serisi yok").joinToString(" · ")
+            val detail = listOfNotNull(site.host.takeIf { it != name }, ReadingSites.usage(count)).joinToString(" · ")
             text = android.text.SpannableString("$name\n$detail").apply {
                 setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, name.length, 0)
                 setSpan(android.text.style.RelativeSizeSpan(0.85f), name.length + 1, length, 0)
@@ -213,7 +225,8 @@ abstract class LibraryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         createdTokens = AppPreferences(this).themeTokens(this)
         Ui.tokens = createdTokens
-        setTheme(if (createdTokens.dark) R.style.AppThemeDark else R.style.AppTheme)
+        setTheme(if (createdTokens.glass) (if (createdTokens.dark) R.style.AppThemeGlassDark else R.style.AppThemeGlass)
+            else if (createdTokens.dark) R.style.AppThemeDark else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (createdTokens.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
@@ -222,7 +235,8 @@ abstract class LibraryActivity : ComponentActivity() {
         super.onResume()
         val preferences = AppPreferences(this)
         val current = preferences.themeTokens(this)
-        if (current != createdTokens || preferences.textSize != createdTextSize || AppLocale.current(preferences.language) != createdLanguage) recreate() else Ui.tokens = current
+        if (current != createdTokens || preferences.textSize != createdTextSize || AppLocale.current(preferences.language) != createdLanguage) recreate()
+        else { Ui.tokens = current; if (::page.isInitialized) LibraryNavigation.arrive(page) }
     }
     protected lateinit var page: LinearLayout
     private lateinit var loading: ProgressBar
@@ -240,8 +254,9 @@ abstract class LibraryActivity : ComponentActivity() {
         })
         loading = ProgressBar(this).apply {
             id = R.id.loading; contentDescription = "İşlem sürüyor"
-            visibility = if (busy) View.VISIBLE else View.GONE
+            visibility = View.INVISIBLE
         }
+        showLoading(busy)
         heading.addView(loading, LinearLayout.LayoutParams(with(Ui) { dp(28) }, with(Ui) { dp(28) }))
         page.addView(heading)
         Ui.gap(this, page, 16)
@@ -268,9 +283,17 @@ abstract class LibraryActivity : ComponentActivity() {
     }
 
     private fun updateBusy() {
-        if (::loading.isInitialized) loading.visibility = if (busy) View.VISIBLE else View.GONE
+        if (::loading.isInitialized) showLoading(busy)
         actionButtons.forEach { it.isEnabled = !busy }
         onBusyChanged(busy)
+    }
+
+    /** Keeps its space, and stays transparent for a moment so quick reads do not flash on every tab change. */
+    protected fun showLoading(active: Boolean) {
+        if (active == (loading.visibility == View.VISIBLE)) return
+        loading.animate().cancel(); loading.alpha = 0f
+        loading.visibility = if (active) View.VISIBLE else View.INVISIBLE
+        if (active) loading.animate().alpha(1f).setStartDelay(300).setDuration(150)
     }
 
     protected open fun onBusyChanged(active: Boolean) = Unit

@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 MAX_BYTES = 32 * 1024 * 1024
-STATUSES = {"PLANNED": "Okunacak", "READING": "Okunuyor", "PAUSED": "Ara verildi", "DROPPED": "Bırakıldı", "COMPLETED": "Tamamlandı"}
+STATUSES = {"PLANNED": "Okunacak", "READING": "Okunuyor", "PAUSED": "Ara verildi", "DROPPED": "Bırakıldı", "COMPLETED": "Tamamlandı", "ONGOING": "Devam ediyor"}
 FIELDS = {"title", "url", "lastChapter", "status", "opinion", "likedReason", "dislikedReason", "dropReason", "notes", "categories", "alternativeTitles", "favorite", "pinned"}
 
 

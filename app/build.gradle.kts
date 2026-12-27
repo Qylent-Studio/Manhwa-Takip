@@ -47,8 +47,8 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.10.2"
+        versionCode = 24
+        versionName = "0.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LOCAL_AI_BASE_URL", "\"" + localAiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
     }

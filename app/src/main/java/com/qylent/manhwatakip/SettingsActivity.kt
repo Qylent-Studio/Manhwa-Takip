@@ -113,6 +113,7 @@ class SettingsActivity : LibraryActivity() {
                 else column.addView(Ui.button(this, ThemeCatalog.preset(AppPreferences(this).appearance().themeId)!!.name) { open(ThemePickerActivity::class.java) })
                 Ui.label(this, column, "Günlük ayarlar")
                 settingRow(column, getString(R.string.appearance_title), "Tema, dil, yazı boyutu ve satır başına kart", R.drawable.ic_settings) { open(AppSettingsActivity::class.java) }
+                settingRow(column, "Bölüm takibi", "Yeni bölüm bildirimi ve günlük kontrol saati", R.drawable.ic_history) { open(WatchActivity::class.java) }
                 settingRow(column, "Kütüphane", "Kategoriler ve istatistikler", R.drawable.ic_library) { showGroup("library") }
                 settingRow(column, "Okuma geçmişi", "Bölüm değişikliklerini gör veya geri al", R.drawable.ic_history) { open(HistoryActivity::class.java) }
                 settingRow(column, "Yedekleme", "Yedek al veya geri yükle", R.drawable.ic_backup) { showGroup("backup") }
@@ -142,7 +143,7 @@ class SettingsActivity : LibraryActivity() {
                 column.addView(toggle); Ui.gap(this, column, 8); column.addView(advanced); fillAdvanced()
                 Ui.gap(this, column)
                 column.addView(Ui.text(this, "Manhwa Takip · ${BuildConfig.VERSION_NAME}", 12f).apply { setTextColor(Ui.muted); gravity = Gravity.CENTER })
-                page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.SETTINGS) { !busy })
+                LibraryNavigation.attach(this, page, LibraryNavigation.Destination.SETTINGS, column.parent as View) { !busy }
             }
         }
     }

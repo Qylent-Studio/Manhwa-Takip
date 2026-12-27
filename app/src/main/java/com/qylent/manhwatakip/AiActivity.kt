@@ -76,7 +76,7 @@ class AiActivity : LibraryActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shell(getString(R.string.chat_title))
+        shell(getString(R.string.chat_title), back = false)
         (page.getChildAt(0) as LinearLayout).addView(Ui.iconButton(this, R.drawable.ic_settings, getString(R.string.ai_settings_title)) {
             if (!busy && state.pending == null) startActivity(Intent(this, AiSettingsActivity::class.java))
         }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
@@ -100,9 +100,8 @@ class AiActivity : LibraryActivity() {
         actionButtons.addAll(listOf(newChat, history))
         chatActions.addView(Ui.iconButton(this, R.drawable.ic_more, getString(R.string.chat_tools)) { showChatTools() }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
         if (landscape) column.addView(chatActions) else page.addView(chatActions, 2)
-        column.addView(Ui.button(this, "AI Paylaşımı") {
-            if (!busy && state.pending == null) LibraryNavigation.open(this, LibraryNavigation.Destination.AI)
-        }.also { actionButtons.add(it) })
+        val switch = LibraryNavigation.aiSwitch(this, sharing = false) { !busy && state.pending == null }
+        if (landscape) column.addView(switch, 1) else page.addView(switch, 2)
         scroll = column.parent as ScrollView
         conversation = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; contentDescription = "Sohbet mesajları" }
         column.addView(conversation)
