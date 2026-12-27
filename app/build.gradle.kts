@@ -7,10 +7,12 @@ plugins {
 
 // Private local opt-in; public builds have no AI cleartext exception.
 val localAiProperties = Properties().apply {
-    if (!providers.gradleProperty("publicAiConfig").map { it == "true" }.getOrElse(false)) {
+    if (!providers.gradleProperty("publicAiConfig").map { it == "true" }.getOrElse(false) &&
+        !providers.gradleProperty("phonePreview").map { it == "true" }.getOrElse(false)) {
         rootProject.file("local-ai.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
 }
+val phonePreview = providers.gradleProperty("phonePreview").map { it == "true" }.getOrElse(false)
 val localAiBaseUrl = localAiProperties.getProperty("ai.baseUrl", "").trim().trimEnd('/')
 val localAiUri = if (localAiBaseUrl.isEmpty()) null else runCatching { URI(localAiBaseUrl) }.getOrNull()
 require(localAiBaseUrl.isEmpty() || (localAiUri != null && localAiUri.scheme == "http" &&
@@ -42,10 +44,11 @@ android {
     sourceSets.getByName("release").res.srcDir(generatedNetworkSecurity.get().asFile)
     defaultConfig {
         applicationId = "com.qylent.manhwatakip"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.10.1"
+        versionCode = 22
+        versionName = "0.10.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LOCAL_AI_BASE_URL", "\"" + localAiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
     }
@@ -57,6 +60,13 @@ android {
         animationsDisabled = true
     }
     buildTypes {
+        debug {
+            if (phonePreview) {
+                applicationIdSuffix = ".preview"
+                versionNameSuffix = "-preview"
+                manifestPlaceholders["appLabel"] = "Manhwa Takip 2"
+            }
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

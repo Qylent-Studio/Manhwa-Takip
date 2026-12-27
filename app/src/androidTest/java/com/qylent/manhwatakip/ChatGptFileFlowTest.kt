@@ -32,7 +32,7 @@ class ChatGptFileFlowTest {
         val importedTitle = "Yeni dosya $suffix"
         try {
             ActivityScenario.launch(ChatGptActivity::class.java).use {
-                onView(withText("Yeni öneri için dışa aktar")).perform(scrollTo(), click())
+                AiShareTestSupport.generate("Yeni seri öner")
                 onView(withText("Çıktıyı dosyaya kaydet")).perform(scrollTo(), click())
                 downloads()
                 val filename = "chatgpt-export-$suffix.json"
@@ -73,7 +73,7 @@ class ChatGptFileFlowTest {
         try {
             ActivityScenario.launch(ChatGptActivity::class.java).use { scenario ->
                 onView(withText("Notlar")).perform(scrollTo(), click())
-                onView(withText("Serileri dışa aktar")).perform(scrollTo(), click())
+                AiShareTestSupport.generate("Listemi ver")
                 scenario.onActivity { it.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("test", "önceki pano")) }
                 onView(withText("Çıktıyı kopyala")).perform(scrollTo(), click())
                 onView(withText("Büyük çıktıyı dosyaya kaydet.")).perform(scrollTo()).check(matches(isDisplayed()))

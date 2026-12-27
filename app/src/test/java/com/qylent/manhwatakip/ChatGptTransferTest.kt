@@ -36,10 +36,14 @@ class ChatGptTransferTest {
         assertEquals(1, ChatGptTransfer.preview(root.toString(), listOf(existing)).unchanged)
     }
     @Test fun recommendationAndSummaryPromptsArePurposeSpecific() {
-        val recommendations = JSONObject(ChatGptTransfer.export(listOf(existing), ChatGptMode.RECOMMEND))
+        val options = AiShareOptions(emptySet(), exampleSites = listOf("golgebahcesi.com", "yeni.example.org"))
+        val recommendations = JSONObject(ChatGptTransfer.export(listOf(existing), ChatGptMode.RECOMMEND, options))
         val prompt = recommendations.getString("prompt")
         assertTrue(prompt.contains("ücretsiz")); assertTrue(prompt.contains("tekrar önerme")); assertTrue(prompt.contains("uydurma"))
-        assertTrue(prompt.contains("Gölge Bahçesi")); assertTrue(prompt.contains("OkuToon"))
+        assertTrue(prompt.contains("Gölge Bahçesi")); assertTrue(prompt.contains("yeni.example.org")); assertTrue(prompt.contains("bunlarla sınırlı kalma"))
+        assertEquals(2, recommendations.getJSONArray("exampleSites").length()); assertFalse(prompt.contains("OkuToon"))
+        assertFalse(JSONObject(ChatGptTransfer.export(listOf(existing), ChatGptMode.RECOMMEND)).has("exampleSites"))
+        assertEquals(0, ChatGptTransfer.preview(ChatGptTransfer.export(listOf(existing), ChatGptMode.SERIES, options), listOf(existing)).changes.size)
         assertEquals("manhwa-chatgpt", recommendations.getJSONObject("responseFormat").getString("format"))
         val summary = JSONObject(ChatGptTransfer.export(listOf(existing), ChatGptMode.SUMMARIZE)).getString("prompt")
         assertTrue(summary.contains("spoiler")); assertTrue(summary.contains("lastChapter")); assertTrue(summary.contains("yeni seri önerme"))

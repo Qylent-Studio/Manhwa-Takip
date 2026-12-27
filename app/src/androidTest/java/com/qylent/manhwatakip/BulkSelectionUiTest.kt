@@ -26,7 +26,7 @@ class BulkSelectionUiTest {
             .map(app.store::save)
         val prefs = AppPreferences(app); val favorites = prefs.favoritesOnly; prefs.favoritesOnly = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withText("Hepsini seç")).check(matches(not(isDisplayed())))
                 onView(withHint("Seri ara")).perform(replaceText(prefix), closeSoftKeyboard())
                 openLibraryFilters()

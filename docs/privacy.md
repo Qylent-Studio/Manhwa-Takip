@@ -21,7 +21,10 @@ Uygulama verilerinizi GPT'ye otomatik olarak yüklemez. GPT kullanımı ve JSON
 çıktısını uygulamaya aktarma kullanıcı tarafından elle yapılır. Harici bir
 AI hizmetine gönderdiğiniz içerik o hizmetin koşullarına tabidir.
 
-AI dışa paylaşımında `title` zorunludur; varsayılan yalnızca eser adıdır.
+AI dışa paylaşımında `title` zorunludur. Varsayılan olarak eser adları ve kayıtlı
+örnek sitelerin adresleri (ör. `example.org`) paylaşılır; siteler seri bağlantılarınızdan
+yerel olarak türetilir ve tek tek kapatılabilir. Tam seri bağlantısı yalnızca
+**Bağlantı** alanını seçerseniz gider.
 Ek alanlar isteğe bağlıdır; göndermeden önce seçimi ve dosyayı inceleyin.
 JSON içe aktarmada `title` zorunludur; yeni eserde durum yoksa `PLANNED` kullanılır.
 Mevcut eserin belirtilmeyen alanları korunur.

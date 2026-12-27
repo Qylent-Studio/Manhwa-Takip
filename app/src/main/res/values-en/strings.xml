@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Manhwa Takip</string>
+    <string name="library_count">%1$d series · %2$d shown</string>
+    <string name="chapter_missing">No chapter recorded</string>
+    <string name="chapter_number">Chapter %1$s</string>
+    <string name="series_summary">%1$s · %2$s</string>
+    <string name="app_settings">App settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="theme_title">App theme</string>
+    <string name="choose_theme">Choose theme</string>
+    <string name="app_language">App language</string>
+    <string name="system_default">System default</string>
+    <string name="cancel">Cancel</string>
+    <string name="apply_theme">Apply</string>
+    <string name="classic_theme">Classic</string>
+    <string name="theme_dark_variant">Dark appearance</string>
+    <string name="home_title">Continue</string>
+    <string name="ai_title">AI</string>
+    <string name="sites_title">Sites</string>
+    <string name="library_title">Library</string>
+    <string name="history_title">History</string>
+    <string name="reading_history">Reading history</string>
+    <string name="nav_description">Navigation: %1$s</string>
+    <string name="chat_title">AI Chat</string>
+    <string name="ai_settings_title">AI settings</string>
+    <string name="chat_tools">Chat tools</string>
+    <string name="cover_refresh">Find / refresh cover</string>
+    <string name="back">Back</string>
+</resources>

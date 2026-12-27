@@ -17,7 +17,7 @@ class CategoryStoreTest {
                 it.execSQL("ALTER TABLE categories RENAME TO fixture_categories")
                 it.execSQL("CREATE TABLE categories (name TEXT NOT NULL, folded TEXT PRIMARY KEY NOT NULL)")
                 it.execSQL("INSERT INTO categories SELECT name, folded FROM fixture_categories")
-                it.execSQL("DROP TABLE fixture_categories"); it.version = 4
+                it.execSQL("DROP TABLE fixture_categories"); it.execSQL("DROP TABLE reading_order"); it.version = 4
             }
             LibraryStore(context, name).use {
                 assertEquals(record, it.get(record.id))

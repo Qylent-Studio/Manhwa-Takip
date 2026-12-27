@@ -91,6 +91,12 @@ class DesktopTransferActivity : LibraryActivity() {
                             val proposals = DesktopTransfer.preview(JSONObject().put("changes", job.getJSONArray("changes")).toString(), app.store.all())
                             if (proposals.isNotEmpty()) applied = app.store.applyTransfer(proposals).size
                         }
+                        "reading_order" -> {
+                            require(job.keys().asSequence().toSet() == setOf("id", "action", "expectedSeriesIds", "seriesIds"))
+                            val (expected, ids) = ReadingOrder.desktop(JSONObject().put("expectedSeriesIds", job.get("expectedSeriesIds")).put("seriesIds", job.get("seriesIds")))
+                            app.store.replaceReadingOrder(expected, ids)
+                            applied = ids.size
+                        }
                         "ai_import" -> {
                             require(job.keys().asSequence().toSet() == setOf("id", "action", "text"))
                             val preview = ChatGptTransfer.preview(job.getString("text"), app.store.all())
@@ -126,11 +132,11 @@ class DesktopTransferActivity : LibraryActivity() {
                         }
                         else -> throw IllegalArgumentException("Aktarım işlemi desteklenmiyor.")
                     }
-                    JSONObject().put("ok", true).put("applied", applied).put("snapshot", JSONObject(PortableFiles.text(full.exportPortable())))
+                    JSONObject().put("ok", true).put("applied", applied).put("snapshot", JSONObject(PortableFiles.text(full.exportPortable())).put("readingOrder", org.json.JSONArray(app.store.readingOrder())))
                         .also { if (coverScheduling != null) it.put("warning", coverScheduling) }
                 }.getOrElse { error ->
                     if (error is PartialCoverTransfer) JSONObject().put("ok", true).put("applied", error.applied)
-                        .put("warning", error.message).put("snapshot", JSONObject(PortableFiles.text(full.exportPortable())))
+                        .put("warning", error.message).put("snapshot", JSONObject(PortableFiles.text(full.exportPortable())).put("readingOrder", org.json.JSONArray(app.store.readingOrder())))
                     else JSONObject().put("ok", false).put("error", if (error is IllegalArgumentException) error.message ?: "Veri geçersiz." else "İşlem tamamlanamadı. Güncel telefon verilerini yeniden oku.")
                 }
                 request("/result/$operation", key, result.toString())

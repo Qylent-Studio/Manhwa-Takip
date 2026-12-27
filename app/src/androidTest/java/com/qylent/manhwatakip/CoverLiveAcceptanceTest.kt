@@ -27,7 +27,7 @@ class CoverLiveAcceptanceTest {
             prefs.viewMode = "grid"; prefs.favoritesOnly = false; prefs.sort = "title"; prefs.descending = false
             listOf("dark", "light").forEach { chosenTheme ->
                 prefs.theme = chosenTheme
-                androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use {
+                androidx.test.core.app.ActivityScenario.launch(LibraryListActivity::class.java).use {
                     androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withHint("Seri ara"))
                         .perform(androidx.test.espresso.action.ViewActions.replaceText(prefix), androidx.test.espresso.action.ViewActions.closeSoftKeyboard())
                     androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(records.minBy { it.title }.title))

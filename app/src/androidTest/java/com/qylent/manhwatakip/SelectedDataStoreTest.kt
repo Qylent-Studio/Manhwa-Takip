@@ -13,7 +13,7 @@ class SelectedDataStoreTest {
         try {
             LibraryStore(context, dbName).use { store -> store.save(base); store.recordBridgeRejection("keep") }
             context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
-                db.execSQL("ALTER TABLE series DROP COLUMN local_fields"); db.version = 5
+                db.execSQL("ALTER TABLE series DROP COLUMN local_fields"); db.execSQL("DROP TABLE reading_order"); db.version = 5
             }
             LibraryStore(context, dbName).use { store ->
                 assertEquals(base, store.get(base.id)); assertEquals("rejected", store.bridgeDecisions()["keep"])

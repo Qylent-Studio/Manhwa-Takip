@@ -31,7 +31,7 @@ class BulkCoverUiTest {
         val record = app.store.save(Series(title = "Toplu seçim ${System.nanoTime()}"))
         val prefs = AppPreferences(app); val favorites = prefs.favoritesOnly; prefs.favoritesOnly = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(LibraryListActivity::class.java).use {
                 onView(withHint("Seri ara")).perform(replaceText(record.title), closeSoftKeyboard())
                 onView(withText("Seç")).perform(click())
                 onView(withContentDescription("${record.title}: seç")).perform(click())
@@ -57,7 +57,7 @@ class BulkCoverUiTest {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.wakeUp()
         val screenAwake = androidx.test.runner.lifecycle.ActivityLifecycleCallback { activity, stage ->
-            if (activity is MainActivity && stage == androidx.test.runner.lifecycle.Stage.CREATED)
+            if (activity is LibraryListActivity && stage == androidx.test.runner.lifecycle.Stage.CREATED)
                 activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         val lifecycle = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
@@ -75,7 +75,7 @@ class BulkCoverUiTest {
         val isolated = LibraryStore(app, name)
         try {
             val selected = entries.map(isolated::save)
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 assertTrue(app.bulkCovers.start(selected, app.networkExecutor, { entry ->
                     if (entry.id == selected[1].id) secondStartedAt = System.nanoTime()
                     if (entry.id == selected[2].id) { thirdSearch.countDown(); check(release.await(15, TimeUnit.SECONDS)) }

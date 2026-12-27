@@ -28,7 +28,7 @@ class LibraryRefreshUiTest {
         val record = app.store.save(Series(title = "Kart ${System.nanoTime()}", status = ReadingStatus.PAUSED))
         prefs.viewMode = "grid"; prefs.favoritesOnly = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withHint("Seri ara")).perform(replaceText(record.title), closeSoftKeyboard())
                 onView(withText("Hepsi")).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist())
                 onView(withContentDescription("${record.title}: seri işlemleri")).check { view, error ->

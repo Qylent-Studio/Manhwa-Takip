@@ -16,6 +16,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
+import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.CheckBox
 import android.widget.Spinner
@@ -30,7 +31,10 @@ import java.time.LocalDate
 import java.util.concurrent.Executor
 
 class ChatGptActivity : LibraryActivity() {
-    data class Source(val records: List<Series>, val categories: List<CategoryDefinition>, val history: List<ProgressChange>)
+    private companion object {
+        val GOALS = listOf(ChatGptMode.RECOMMEND to "Yeni seri öner", ChatGptMode.SUMMARIZE to "Özet çıkar", ChatGptMode.SERIES to "Listemi ver")
+    }
+    data class Source(val records: List<Series>, val categories: List<CategoryDefinition>, val history: List<ProgressChange>, val exampleSites: List<String> = emptyList())
     class State : ViewModel() {
         var output: String? = null
         var pendingOutput: String? = null
@@ -38,7 +42,10 @@ class ChatGptActivity : LibraryActivity() {
         var fields: Set<AiShareField> = emptySet()
         var selectedIds: Set<String>? = null
         var statusFilter = 0
-        var mode = ChatGptMode.SERIES
+        var mode = ChatGptMode.RECOMMEND
+        var sites: List<ReadingSite> = emptyList()
+        var siteCounts: Map<String, Int> = emptyMap()
+        var shareWhenReady = false
         var pendingZip: ByteArray? = null
         private var outputSource: Source? = null
         var sourceCheckRequested = false
@@ -53,7 +60,8 @@ class ChatGptActivity : LibraryActivity() {
         }
         fun observeSource(source: Source): Boolean {
             if (outputSource == null || outputSource == source) return false
-            clearOutput(); message = "Kütüphane değişti; önizlemeyi yeniden oluştur."
+            val onlySites = outputSource!!.copy(exampleSites = source.exampleSites) == source
+            clearOutput(); message = "${if (onlySites) "Örnek siteler" else "Kütüphane"} değişti; önizlemeyi yeniden oluştur."
             return true
         }
         fun importApplied(count: Int) {
@@ -87,6 +95,11 @@ class ChatGptActivity : LibraryActivity() {
     private lateinit var output: EditText
     private lateinit var status: TextView
     private lateinit var selectionSummary: TextView
+    private lateinit var goals: List<RadioButton>
+    private lateinit var siteList: LinearLayout
+    private lateinit var outputPanel: LinearLayout
+    private lateinit var shareButton: android.widget.Button
+    private var shownSites: Pair<List<String>, Map<String, Int>>? = null
     private var previewDialog: AlertDialog? = null
     private var bindingInput = false
     private val outputButtons = mutableListOf<android.widget.Button>()
@@ -115,27 +128,45 @@ class ChatGptActivity : LibraryActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shell("AI Paylaşımı")
+        shell("AI ile paylaş", back = false)
         if (state.draft.isEmpty()) state.draft = savedInstanceState?.getString("draft") ?: ""
+        (page.getChildAt(0) as LinearLayout).addView(Ui.button(this, "Sohbet") { startActivity(Intent(this, AiActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+            .apply { contentDescription = getString(R.string.chat_title); textSize = 13f; actionButtons.add(this) })
         val column = Ui.scroll(this, page)
-        column.addView(Ui.text(this, "Dışa aktar", 20f, true))
-        selectionSummary = Ui.text(this, "", 14f).also { column.addView(it) }
-        fun action(label: String, block: () -> Unit) = Ui.button(this, label, action = block).also { column.addView(it); actionButtons.add(it) }
-        column.addView(Ui.text(this, "Varsayılan yalnızca seri adı. Diğer alanları açıkça seç. Sohbet ve anahtarlar hiçbir çıktıya eklenmez.", 14f))
-        column.addView(CheckBox(this).apply { text = "Seri adı (zorunlu)"; isChecked = true; isEnabled = false })
+        var parent = column
+        fun action(label: String, primary: Boolean = false, block: () -> Unit) = Ui.button(this, label, primary, block).also { button ->
+            parent.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = with(Ui) { dp(8) } })
+            actionButtons.add(button)
+        }
+        fun chips(parent: LinearLayout) = WrapLayout(this, with(Ui) { dp(8) }).also { parent.addView(it) }
+
+        column.addView(Ui.text(this, "1. Ne istiyorsun?", 17f, true)); Ui.gap(this, column, 10)
+        val goalRow = chips(column)
+        goals = GOALS.map { (mode, label) ->
+            Ui.chip(this, RadioButton(this), label).apply {
+                isSaveEnabled = false; tag = mode
+                setOnClickListener { if (state.mode != mode) { state.mode = mode; invalidateOutput() } }
+                goalRow.addView(this); optionViews.add(this)
+            }
+        }
+
+        Ui.section(this, column, "2. Ne paylaşılsın?")
+        val fieldRow = chips(column)
+        fieldRow.addView(Ui.chip(this, CheckBox(this), "Seri adı (zorunlu)").apply { isChecked = true; isEnabled = false })
         val labels = listOf("Durum", "Son bölüm", "Beğeni", "Kategoriler", "Notlar", "Nedenler", "Bağlantı", "Geçmiş")
         AiShareField.entries.forEachIndexed { index, field ->
-            column.addView(CheckBox(this).apply {
-                text = labels[index]; isSaveEnabled = false; isChecked = field in state.fields
+            fieldRow.addView(Ui.chip(this, CheckBox(this), labels[index]).apply {
+                isSaveEnabled = false; isChecked = field in state.fields
                 setOnCheckedChangeListener { _, checked ->
                     state.fields = if (checked) state.fields + field else state.fields - field
                     invalidateOutput()
                 }; optionViews.add(this)
             })
         }
-        Ui.label(this, column, "Paylaşılacak okuma durumu")
+        Ui.gap(this, column)
+        selectionSummary = Ui.text(this, "", 13f).apply { setTextColor(Ui.muted) }.also { column.addView(it) }
         column.addView(Spinner(this).apply {
-            isSaveEnabled = false
+            isSaveEnabled = false; minimumHeight = with(Ui) { dp(48) }; contentDescription = "Paylaşılacak okuma durumu"
             adapter = ArrayAdapter(this@ChatGptActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Hepsi") + ReadingStatus.entries.map { it.label })
             setSelection(state.statusFilter)
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -154,29 +185,35 @@ class ChatGptActivity : LibraryActivity() {
                 }.setNeutralButton("Hepsi") { _, _ -> state.selectedIds = null; invalidateOutput() }
                 .setNegativeButton("İptal", null).setPositiveButton("Seçimi uygula") { _, _ -> state.selectedIds = ids; invalidateOutput() }.show()
         }
-        action("Önizlemeyi oluştur") { createOutput(state.mode) }
-        action("Serileri dışa aktar") { createOutput(ChatGptMode.SERIES) }
-        action("Yeni öneri için dışa aktar") { createOutput(ChatGptMode.RECOMMEND) }
-        action("Özet için dışa aktar") { createOutput(ChatGptMode.SUMMARIZE) }
-        column.addView(Ui.text(this, "Liste / yeni öneri / eski özet amacı yukarıdan seçilir. Özet için bölüm paylaşılmadıysa spoiler içermeyen tanıtım istenir.", 14f))
+
+        Ui.section(this, column, "3. Örnek siteler")
+        column.addView(Ui.text(this, "Serilerinin bağlantılarından kaydedildi. Yalnızca site adresi gider.", 13f).apply { setTextColor(Ui.muted) })
+        Ui.gap(this, column, 10)
+        siteList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { column.addView(it) }
+        action("Siteleri düzenle") { LibraryNavigation.open(this, LibraryNavigation.Destination.SITES) }
+        Ui.gap(this, column)
+        status = Ui.text(this, state.message, 14f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        column.addView(status)
+        Ui.gap(this, column)
+        action("Önizlemeyi oluştur") { createOutput() }
+        // Copy, file and ZIP only make sense once there is something to send.
+        outputPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }.also { column.addView(it) }
+        parent = outputPanel
         output = Ui.input(this, "ChatGPT JSON çıktısı", 12_000, multiline = true).apply {
             tag = "aiOutput"
             isSaveEnabled = false; isFocusable = false; isCursorVisible = false
             keyListener = null
             setTextIsSelectable(true); minLines = 3; maxLines = 8
         }
-        column.addView(output)
+        outputPanel.addView(output)
+        Ui.gap(this, outputPanel, 8)
         outputButtons.add(action("Çıktıyı kopyala") {
             val text = state.output ?: return@action
             if (text.length > 100_000) { state.message = "Büyük çıktıyı dosyaya kaydet."; render(); return@action }
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ChatGPT JSON", text))
             state.message = "JSON kopyalandı; ChatGPT'ye yapıştırabilirsin."; render()
         })
-        outputButtons.add(action("Çıktıyı paylaş") {
-            val text = state.output ?: return@action
-            if (text.length > 100_000) { state.message = "Büyük çıktıyı dosyaya kaydet."; render(); return@action }
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "ChatGPT JSON çıktısını paylaş"))
-        })
+        outputButtons.add(action("Çıktıyı paylaş") { shareText() })
         outputButtons.add(action("Çıktıyı dosyaya kaydet") {
             state.pendingOutput = state.output
             exportFile.launch("manhwa-chatgpt-${LocalDate.now()}.json")
@@ -187,10 +224,8 @@ class ChatGptActivity : LibraryActivity() {
         })
         outputButtons.add(action("JSON paylaş") { sharePackage(false) })
         outputButtons.add(action("ZIP paylaş") { sharePackage(true) })
-        status = Ui.text(this, state.message, 14f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        column.addView(status)
-        Ui.gap(this, column, 24)
-        column.addView(Ui.text(this, "İçe aktar", 20f, true))
+        parent = column
+        Ui.section(this, column, "AI'den geleni içe aktar")
         column.addView(Ui.text(this, "Seri adı, son bölüm ve okuma bağlantısı içeren JSON'u yapıştır. Önizlemede yeni serileri ve mevcut seri değişikliklerini görebilirsin; notların ve diğer bilgilerin korunur.", 14f))
         action("Panodan içe aktar") {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip
@@ -208,9 +243,15 @@ class ChatGptActivity : LibraryActivity() {
             })
         }
         column.addView(input)
+        Ui.gap(this, column, 8)
         column.addView(Ui.text(this, "Örnek: {\"series\":[{\"title\":\"Seri adı\",\"lastChapter\":\"12\",\"url\":\"https://…\"}]}", 13f))
         action("Yapıştırılan JSON'u önizle") { previewText(input.text.toString()) }
         action("Dosya seç") { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+        // Short landscape screens need the height, so the button scrolls with the page there.
+        shareButton = Ui.button(this, "Paylaş", true) { if (state.output != null) shareText() else { state.shareWhenReady = true; createOutput() } }.also { actionButtons.add(it) }
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        (if (landscape) column else page).addView(shareButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = with(Ui) { dp(8) } })
+        page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.AI) { !state.busy })
         state.revision.observe(this) { render(); checkResumedSource() }
     }
 
@@ -220,7 +261,15 @@ class ChatGptActivity : LibraryActivity() {
         super.onSaveInstanceState(outState)
     }
     override fun onDestroy() { previewDialog?.dismiss(); super.onDestroy() }
-    private fun source() = Source(store.all(), store.categoryDefinitions(), store.history())
+    /** Runs on the library executor: export inputs plus the saved site list. */
+    private fun source(): Pair<Source, List<ReadingSite>> {
+        val records = store.all()
+        val sites = (application as LibraryApplication).rememberSites(records)
+        return Source(records, store.categoryDefinitions(), store.history(), sites.filter { it.selected }.map { it.host }) to sites
+    }
+    private fun showSource(source: Source, sites: List<ReadingSite>) {
+        state.sites = sites; state.siteCounts = ReadingSites.counts(source.records)
+    }
     override fun onResume() {
         super.onResume()
         // A chooser/SAF return is not itself a revision. Compare the actual export inputs.
@@ -231,25 +280,47 @@ class ChatGptActivity : LibraryActivity() {
         // If an operation spans resume, its completion revision performs the deferred check.
         if (!state.sourceCheckRequested || state.busy) return
         state.sourceCheckRequested = false
-        if (state.output != null) state.run(executor, { source() }) { state.observeSource(it) }
+        state.run(executor, { source() }) { (source, sites) -> showSource(source, sites); state.observeSource(source) }
     }
-    private fun createOutput(mode: ChatGptMode) {
-        state.mode = mode
-        val options = AiShareOptions(state.fields, state.selectedIds)
+    private fun selectSite(host: String, selected: Boolean) = state.run(executor, {
+        (application as LibraryApplication).changeSites { ReadingSites.select(it, host, selected) }
+        source()
+    }) { (source, sites) -> showSource(source, sites); state.observeSource(source) }
+    private fun createOutput() {
+        val mode = state.mode; val fields = state.fields; val ids = state.selectedIds
         val filter = state.statusFilter
         state.run(executor, {
-            val source = source()
-            source to AiPackage.files(source.records.filter { filter == 0 || it.status == ReadingStatus.entries[filter - 1] }, source.categories, source.history, mode, options)
-        }) { (source, files) ->
+            val (source, sites) = source()
+            val options = AiShareOptions(fields, ids, source.exampleSites)
+            Triple(source, sites, AiPackage.files(source.records.filter { filter == 0 || it.status == ReadingStatus.entries[filter - 1] }, source.categories, source.history, mode, options))
+        }) { (source, sites, files) ->
+            showSource(source, sites)
             state.acceptOutput(source, files)
             val text = state.output!!
             state.message = if (text.length > 12_000) "Önizlemede ilk 12.000 karakter gösteriliyor. Kopyalama, paylaşma ve dosya çıktısı tam JSON'u kullanır." else "JSON hazır; kopyalayabilir, paylaşabilir veya dosyaya kaydedebilirsin."
         }
     }
     private fun invalidateOutput() {
+        if (state.output != null) state.message = "Seçim değişti; önizlemeyi yeniden oluştur."
         state.clearOutput()
-        state.message = "Seçim değişti; önizlemeyi yeniden oluştur. Amaç: ${state.mode.name}."
         render()
+    }
+    private fun shareText() {
+        val text = state.output ?: return
+        // Longer text does not fit an Android share intent; the same content goes as a file.
+        if (text.length > 100_000) { sharePackage(false); return }
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "ChatGPT JSON çıktısını paylaş"))
+    }
+    private fun renderSites() {
+        val shown = state.sites.map { it.host } to state.siteCounts
+        if (shown != shownSites) {
+            shownSites = shown; siteList.removeAllViews()
+            if (state.sites.isEmpty()) siteList.addView(Ui.text(this, "Henüz site yok. Bir seriye okuma bağlantısı eklediğinde sitesi burada görünür.", 14f).apply { setPadding(0, 0, 0, with(Ui) { dp(10) }) })
+            state.sites.forEach { site -> siteList.addView(Ui.siteRow(this, site, state.siteCounts[site.host] ?: 0) { selectSite(site.host, it) }) }
+        }
+        val selected = state.sites.filter { it.selected }.mapTo(mutableSetOf()) { it.host }
+        Ui.siteBoxes(siteList).forEach { it.isChecked = it.tag in selected; it.isEnabled = !state.busy }
+        shareButton.text = if (selected.isEmpty()) "Paylaş" else "${selected.size} örnek siteyle paylaş"
     }
     private fun sharePackage(zipped: Boolean) {
         val files = state.files ?: return
@@ -278,14 +349,18 @@ class ChatGptActivity : LibraryActivity() {
         optionViews.forEach { it.isEnabled = !state.busy }
         outputButtons.forEach { it.isEnabled = !state.busy && state.output != null }
         input.isEnabled = !state.busy
+        outputPanel.visibility = if (state.output != null) View.VISIBLE else View.GONE
+        goals.forEach { it.isChecked = it.tag == state.mode }
+        renderSites()
         status.text = if (state.busy) "İşlem sürüyor…" else state.message
-        selectionSummary.text = "Amaç: ${listOf("Listeyi paylaş", "Yeni öneri", "Özet")[state.mode.ordinal]} · Seri: ${state.selectedIds?.size ?: "Hepsi"} · Durum: ${if (state.statusFilter == 0) "Hepsi" else ReadingStatus.entries[state.statusFilter - 1].label}"
+        selectionSummary.text = "Seri: ${state.selectedIds?.size ?: "Hepsi"} · Durum: ${if (state.statusFilter == 0) "Hepsi" else ReadingStatus.entries[state.statusFilter - 1].label}"
         val display = state.output?.take(12_000).orEmpty()
         if (output.text.toString() != display) output.setText(display)
         if (input.text.toString() != state.draft) {
             bindingInput = true; input.setText(state.draft); bindingInput = false
         }
         if (!state.busy && previewDialog?.isShowing != true) state.preview?.let(::confirmPreview)
+        if (!state.busy && state.shareWhenReady) { state.shareWhenReady = false; shareText() }
     }
     private fun confirmPreview(preview: ChatGptPreview) {
         val additions = preview.changes.count { it.before == null }

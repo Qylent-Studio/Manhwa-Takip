@@ -22,20 +22,20 @@ class ChatGptUiTest {
     @org.junit.After fun unregisterIdle() { androidx.test.espresso.IdlingRegistry.getInstance().unregister(idle); idle.close() }
     @Test fun exportsCopyPurposeSpecificJsonAndKeepOutputAcrossRotation() {
         ActivityScenario.launch(ChatGptActivity::class.java).use { scenario ->
-            onView(withText("Serileri dışa aktar")).perform(scrollTo(), click())
+            AiShareTestSupport.generate("Listemi ver")
             onView(withText("Çıktıyı kopyala")).perform(scrollTo(), click())
             scenario.onActivity { activity ->
                 val text = activity.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
                 assertTrue(JSONObject(text).getString("prompt").contains("Türkçe"))
             }
-            onView(withText("Yeni öneri için dışa aktar")).perform(scrollTo(), click())
+            AiShareTestSupport.generate("Yeni seri öner")
             scenario.recreate()
             onView(withText("Çıktıyı kopyala")).perform(scrollTo(), click())
             scenario.onActivity { activity ->
                 val text = activity.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
                 assertTrue(JSONObject(text).getString("prompt").contains("ücretsiz"))
             }
-            onView(withText("Özet için dışa aktar")).perform(scrollTo(), click())
+            AiShareTestSupport.generate("Özet çıkar")
             onView(withText("Çıktıyı kopyala")).perform(scrollTo(), click())
             scenario.onActivity { activity ->
                 val text = activity.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
@@ -77,7 +77,7 @@ class ChatGptUiTest {
             androidx.test.espresso.intent.Intents.intending(androidx.test.espresso.intent.matcher.IntentMatchers.hasAction(android.content.Intent.ACTION_CHOOSER))
                 .respondWith(android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null))
             ActivityScenario.launch(ChatGptActivity::class.java).use {
-                onView(withText("Serileri dışa aktar")).perform(scrollTo(), click())
+                AiShareTestSupport.generate("Listemi ver")
                 onView(withText("Çıktıyı paylaş")).perform(scrollTo(), click())
                 val chooser = androidx.test.espresso.intent.Intents.getIntents().last { it.action == android.content.Intent.ACTION_CHOOSER }
                 @Suppress("DEPRECATION")

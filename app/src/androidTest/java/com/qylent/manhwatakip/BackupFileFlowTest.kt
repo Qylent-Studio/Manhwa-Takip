@@ -43,7 +43,7 @@ class BackupFileFlowTest {
         val before = LibraryStore(context).use { it.all() }
         val file = "manhwa-full-$suffix.mhtbackup"
         val password = "fixture-pass123"
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
             onView(withText("Yedekleme")).perform(scrollTo(), click())
             onView(withText("Yedekler")).perform(scrollTo(), click())
@@ -82,7 +82,7 @@ class BackupFileFlowTest {
             likedReason = "Dünya", dislikedReason = "Tempo", dropReason = "Tekrar")
         val before = LibraryStore(context).use { store -> store.save(entry); store.all() }
         val file = "manhwa-export-$suffix.json"
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
             onView(withText("Yedekleme")).perform(scrollTo(), click())
             onView(withText("Yedekler")).perform(scrollTo(), click())
@@ -110,7 +110,7 @@ class BackupFileFlowTest {
         LibraryStore(context).use { it.save(current) }
         val file = "manhwa-import-$suffix.json"
         writeFixture(file, BackupCodec.encode(listOf(current.copy(notes = "Eski not", lastChapter = "10"), missing)))
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             chooseImport(file)
             onView(withText("Yedeği geri yükle")).inRoot(isDialog()).check(matches(isDisplayed()))
             LibraryStore(context).use { assertNull(it.get(missing.id)); assertEquals(current, it.get(current.id)) }
@@ -124,7 +124,7 @@ class BackupFileFlowTest {
         val before = LibraryStore(context).use { it.all() }
         val file = "manhwa-broken-$suffix.json"
         writeFixture(file, "{\"format\":\"manhwa-takip\",\"version\":1,\"records\":[{\"title\":\"Bozuk\"}]}")
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             chooseImport(file)
             onView(allOf(withText("Ayarlar"), isDisplayed())).check(matches(isDisplayed()))
             assertEquals(before, LibraryStore(context).use { it.all() })

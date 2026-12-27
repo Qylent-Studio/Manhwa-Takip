@@ -36,7 +36,7 @@ class LibraryUiTest {
 
     @Test fun addEditAndReopenKeepsChapterStatusAndReasons() {
         val title = uniqueTitle()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withContentDescription("Seri ekle")).perform(click())
             onView(withHint("Seri adı")).perform(replaceText(title), closeSoftKeyboard())
             onView(withHint("Son okunan bölüm")).perform(replaceText("48,5"), closeSoftKeyboard())
@@ -55,7 +55,7 @@ class LibraryUiTest {
             onView(withText("Kaydet")).perform(scrollTo(), click())
             pressBack()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withHint("Seri ara")).perform(replaceText(title), closeSoftKeyboard())
             onView(allOf(withText(title), isDescendantOfA(isAssignableFrom(ListView::class.java)))).perform(click())
             onView(withText("51")).check(matches(isDisplayed()))
@@ -127,7 +127,7 @@ class LibraryUiTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val title = uniqueTitle()
         LibraryStore(context).use { it.save(Series(title = title, status = ReadingStatus.PAUSED)) }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withHint("Seri ara")).perform(replaceText(title.lowercase(java.util.Locale.forLanguageTag("tr-TR"))), closeSoftKeyboard())
             onView(withText(title)).check(matches(isDisplayed()))
             openLibraryFilters()
@@ -147,7 +147,7 @@ class LibraryUiTest {
         Intents.init()
         try {
             Intents.intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(ActivityResult(Activity.RESULT_CANCELED, null))
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(LibraryListActivity::class.java).use {
                 onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
                 onView(withText("Yedekleme")).perform(scrollTo(), click())
                 onView(withText("Yedekler")).perform(scrollTo(), click())
@@ -164,7 +164,7 @@ class LibraryUiTest {
         try {
             val unavailable = Intent().setData(Uri.parse("content://com.qylent.manhwatakip.unavailable/test.json"))
             Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(ActivityResult(Activity.RESULT_OK, unavailable))
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(LibraryListActivity::class.java).use {
                 onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
                 onView(withText("Yedekleme")).perform(scrollTo(), click())
                 onView(withText("Yedekler")).perform(scrollTo(), click())

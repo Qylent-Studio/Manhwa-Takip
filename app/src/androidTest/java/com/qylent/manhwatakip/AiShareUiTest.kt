@@ -80,7 +80,7 @@ class AiShareUiTest {
         try {
             ActivityScenario.launch(ChatGptActivity::class.java).use { scenario ->
                 onView(withText("Son bölüm")).perform(scrollTo(), click())
-                onView(withText("Serileri dışa aktar")).perform(scrollTo(), click())
+                AiShareTestSupport.generate("Listemi ver")
                 val before = AiShareTestSupport.output(scenario)
                 AiShareTestSupport.approveImport("""{"series":[{"id":"${original.id}","lastChapter":"19"},{"title":"$addedTitle"}]}""")
                 AiShareTestSupport.unavailable()
@@ -104,7 +104,7 @@ class AiShareUiTest {
         try {
             ActivityScenario.launch(ChatGptActivity::class.java).use { scenario ->
                 onView(withText("Seri adı (zorunlu)")).check(matches(not(isEnabled())))
-                onView(withText("Serileri dışa aktar")).perform(scrollTo(), click())
+                AiShareTestSupport.generate("Listemi ver")
                 val expected = AiShareTestSupport.output(scenario)
                 val projected = JSONObject(expected).getJSONArray("series").let { array -> (0 until array.length()).map { array.getJSONObject(it) } }.single { it.getString("title") == row.title }
                 assertEquals(setOf("title"), projected.keys().asSequence().toSet())

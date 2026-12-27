@@ -33,6 +33,9 @@ Kaynak kodu da aynı depoda yayımlanır; derleme adımları aşağıda.
   ilerlemesinin takibi.
 - Kaynak bağlantıları ve kapaklarla çalışma; kaynaklara erişim dış sitelerin
   davranışına ve erişilebilirliğine bağlıdır.
+- **Devam et** açılış ekranı: son okunan seri, sıradakiler ve tüm liste.
+- Seri bağlantılarından otomatik kaydedilen ve AI paylaşımında örnek olarak
+  gösterilen **Siteler** listesi.
 - Yerel veri ve yedekleme akışı.
 - Sade Android ayarları: üstte tema, günlük görünüm/kütüphane/yedekleme grupları;
   AI ve bilgisayar bağlantıları açılır **Gelişmiş** bölümündedir.
@@ -76,7 +79,8 @@ Görseller sentetik örnek veriler içerir; kişisel kütüphane değildir.
 
 GPT çıktısı doğruluk garantisi taşımaz. Başlık, bağlantı ve diğer alanları
 kaydetmeden önce kontrol edin. Örnek bağlantı: `https://example.invalid/eser`.
-AI paylaşımında eser adı (`title`) zorunludur; varsayılan yalnızca addır.
+AI paylaşımında eser adı (`title`) zorunludur; varsayılan olarak adlar ve işaretli
+örnek sitelerin adresleri gider. Siteleri **Siteler** sekmesinden kapatabilirsiniz.
 Durum, bölüm, notlar ve diğer isteğe bağlı alanları siz seçersiniz.
 
 ## Bilinen kaynak sınırlamaları

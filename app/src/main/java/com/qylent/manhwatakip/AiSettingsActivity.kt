@@ -12,7 +12,7 @@ class AiSettingsActivity : LibraryActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        shell("AI ayarları")
+        shell(getString(R.string.ai_settings_title))
         val column = Ui.scroll(this, page)
         column.addView(Ui.text(this, "OpenAI uyumlu Chat Completions servisi kullanılır. API anahtarı telefonda şifrelenir ve yedek/MCP'ye aktarılmaz. Tanımlı yerel HTTP adresinde anahtar isteğe bağlıdır; sunucu anahtar istiyorsa girmen gerekir. HTTP bağlantısında paylaşılan veriler ağda şifrelenmez.", 14f))
         Ui.label(this, column, "Servis temel adresi (HTTPS veya tanımlı yerel adres)")

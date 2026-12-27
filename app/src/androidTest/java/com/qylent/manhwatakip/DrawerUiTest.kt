@@ -18,7 +18,7 @@ class DrawerUiTest {
     @After fun cleanup() { IdlingRegistry.getInstance().unregister(idle); idle.close() }
 
     @Test fun noHamburgerAndRecreationKeepsSearchAndFilter() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
             onView(withContentDescription("Menüyü aç")).check(doesNotExist())
             onView(withContentDescription("Gezinme menüsü")).check(doesNotExist())
             onView(withHint("Seri ara")).perform(replaceText("Korunan arama"), closeSoftKeyboard())
@@ -35,7 +35,7 @@ class DrawerUiTest {
     }
 
     @Test fun settingsRetainsStatisticsAndEveryBackupPath() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             try {
             onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
             onView(withContentDescription("Ayar: Kütüphane")).perform(scrollTo(), click())
@@ -73,7 +73,7 @@ class DrawerUiTest {
         app.executor.execute { started.countDown(); release.await(30, java.util.concurrent.TimeUnit.SECONDS) }
         org.junit.Assert.assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 try {
                     scenario.onActivity { activity ->
                         val controls = arrayListOf<android.view.View>()
@@ -102,11 +102,11 @@ class DrawerUiTest {
                 for (landscape in listOf(false, true)) {
                     if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
                     device.waitForIdle()
-                    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                         TestWindowReadiness.awaitConfiguration(scenario, 1.3f,
                             if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT)
                         onView(withContentDescription("Seri ekle")).check(matches(isCompletelyDisplayed()))
-                        onView(withContentDescription("Gezinme: AI sohbeti")).check(matches(isCompletelyDisplayed()))
+                        onView(withContentDescription("Gezinme: AI")).check(matches(isCompletelyDisplayed()))
                         onView(withContentDescription("Gezinme: Ayarlar")).check(matches(isCompletelyDisplayed())).perform(click())
                         onView(withText("Yedekleme")).perform(scrollTo(), click())
                         onView(withText("Yedekler")).perform(scrollTo()).check(matches(isCompletelyDisplayed()))

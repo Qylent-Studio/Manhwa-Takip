@@ -20,16 +20,17 @@ class ChatGptNavigationTest {
         if (::chats.isInitialized) chats.close()
     }
     @Test fun aiDestinationOpensDedicatedExportsAndImportScreen() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withContentDescription("Gezinme: AI sohbeti")).perform(click())
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
+            onView(withContentDescription("Gezinme: AI")).perform(click())
+            onView(withContentDescription("AI sohbeti")).perform(click())
             onView(withHint("Mesaj, seri adı veya bağlantısı")).perform(replaceText("Paylaşımdan dönen taslak"), closeSoftKeyboard())
             onView(withText("AI Paylaşımı")).perform(scrollTo(), click())
-            onView(withText("Serileri dışa aktar")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Yeni öneri için dışa aktar")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Özet için dışa aktar")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Listemi ver")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Yeni seri öner")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Özet çıkar")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Panodan içe aktar")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Dosya seç")).perform(scrollTo()).check(matches(isDisplayed()))
-            androidx.test.espresso.Espresso.pressBack()
+            onView(withContentDescription("AI sohbeti")).perform(click())
             onView(withHint("Mesaj, seri adı veya bağlantısı")).check(matches(withText("Paylaşımdan dönen taslak")))
         }
     }

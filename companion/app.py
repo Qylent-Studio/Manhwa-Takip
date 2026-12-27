@@ -18,7 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from core import STATUSES, FIELDS, Drafts, Exchange, read_backup, backup_zip, ai_package, zip_files, encode, atomic_write
+from core import STATUSES, FIELDS, Drafts, Exchange, read_backup, backup_zip, ai_package, zip_files, encode, atomic_write, ReadingOrderDraft, reading_order_json, parse_reading_order
 from covers import CoverSearch, CoverDrafts, LOCAL_AI, manual_cover, clipboard_image
 from connections import ConnectionController
 from preferences import Preferences
@@ -97,6 +97,7 @@ class Window:
         self.connections = connections if connections is not None else ConnectionController()
         self.connection_busy = False
         self.snapshot = None; self.serial = None; self.drafts = None; self.selected = None; self.loading = False
+        self.reading_order = None; self.queue_transfer_edits = False
         self.reverse_owned = set(); self.last_connected = None
         self.cover_drafts = None; self.cover_results = []; self.cover_cancel = threading.Event()
         self.cover_pictures = {}
@@ -150,8 +151,10 @@ class Window:
             item.pack(anchor="w", pady=4); self.connection_buttons.append(item)
         ttk.Button(self.connections_page, text="MCP istemci kurulumu…", command=self.open_connection_setup).pack(anchor="w", pady=12)
         ttk.Button(self.connections_page, text="Mevcut eşleştirme anahtarı…", command=lambda: self.open_connection_setup(key=True)).pack(anchor="w", pady=4)
+        self.order_page = ttk.Frame(tabs, padding=20); tabs.add(self.order_page, text='Okuma sırası')
+        self.build_reading_order()
         self.navigation = tk.IntVar(value=0); self.nav_buttons = []
-        for index, title in enumerate(("Okuma alanım", "Yedekler", "AI paylaşımı", "Ayarlar", "Bağlantılar")):
+        for index, title in enumerate(("Okuma alanım", "Yedekler", "AI paylaşımı", "Ayarlar", "Bağlantılar", "Okuma sırası")):
             item = ttk.Radiobutton(sidebar, text=title, variable=self.navigation, value=index,
                                    command=lambda i=index: tabs.select(i), style="Nav.TRadiobutton")
             item.pack(fill="x", pady=3); self.nav_buttons.append(item)
@@ -343,6 +346,100 @@ class Window:
         if self.closed.is_set(): return
         worker = threading.Thread(target=target, daemon=True)
         self.workers.append(worker); worker.start()
+
+    def build_reading_order(self):
+        page = self.order_page
+        ttk.Label(page, text='Önce bunu, sonra şunu', style='Section.TLabel').pack(anchor='w')
+        self.order_info = tk.StringVar(value='Önce telefondan veri al.')
+        ttk.Label(page, textvariable=self.order_info, wraplength=650, style='Muted.TLabel').pack(anchor='w', pady=10)
+        footer = ttk.Frame(page); footer.pack(side='bottom', fill='x', pady=10)
+        for title, callback in (('Sıraya ekle', self.add_reading_order), ('JSON kaydet', self.export_reading_order), ('JSON içe aktar', self.import_reading_order)):
+            ttk.Button(footer, text=title, command=callback).pack(side='left', padx=3)
+        row = ttk.Frame(page); row.pack(fill='x')
+        for title, callback in (('Yukarı', lambda: self.move_reading_order(-1)), ('Aşağı', lambda: self.move_reading_order(1)),
+                                ('Sıradan çıkar', self.remove_reading_order), ('Telefon sırasını al', self.reset_reading_order)):
+            ttk.Button(row, text=title, command=callback).pack(side='left', padx=3)
+        self.order_tree = ttk.Treeview(page, show='tree', selectmode='browse', height=5)
+        self.order_tree.pack(fill='both', expand=True, pady=8)
+        ttk.Label(page, text='Kütüphaneden sıraya ekle', style='Section.TLabel').pack(anchor='w')
+        self.order_search = tk.StringVar()
+        ttk.Entry(page, textvariable=self.order_search).pack(fill='x', pady=6)
+        self.order_search.trace_add('write', lambda *_: self.draw_reading_order())
+        self.order_available = ttk.Treeview(page, show='tree', selectmode='browse', height=3)
+        self.order_available.pack(fill='both', expand=True)
+        self.order_available.bind('<Double-1>', lambda _: self.add_reading_order())
+
+    def draw_reading_order(self, selected=None):
+        if not self.snapshot: return
+        self.order_tree.delete(*self.order_tree.get_children())
+        self.order_available.delete(*self.order_available.get_children())
+        rows = {row['id']: row for row in self.snapshot['library']['records']}
+        ids = self.reading_order.ids if self.reading_order else []
+        for index, identity in enumerate(ids):
+            self.order_tree.insert('', 'end', iid=identity, text=f"{index + 1}. {rows.get(identity, {}).get('title', 'Silinmiş seri — sıradan çıkar')}")
+        for identity, row in rows.items():
+            if identity not in ids and fold(self.order_search.get()) in fold(row['title']):
+                self.order_available.insert('', 'end', iid=identity, text=row['title'])
+        if selected and self.order_tree.exists(selected): self.order_tree.selection_set(selected); self.order_tree.see(selected)
+        pending = self.reading_order and self.reading_order.ids != self.reading_order.before
+        self.order_info.set(f'{len(ids)} seri · ' + ('Gönderilmemiş sıra taslağı. Telefona aktar ile kaydet.' if pending else 'Telefon sırası. Değişiklikler Telefona aktar ile gönderilir.')
+                            if self.reading_order else 'Okuma sırası açılamadı; dosyalar korunuyor.')
+
+    def save_reading_order(self, ids, selected=None):
+        if self.busy or not self.reading_order: return
+        try:
+            self.reading_order.replace(ids, self.snapshot); self.draw_reading_order(selected)
+        except (ValueError, OSError) as error: self.status.set(str(error))
+
+    def add_reading_order(self):
+        chosen = self.order_available.selection()
+        if chosen and self.reading_order: self.save_reading_order([*self.reading_order.ids, chosen[0]], chosen[0])
+
+    def move_reading_order(self, offset):
+        chosen = self.order_tree.selection()
+        if not chosen or not self.reading_order: return
+        ids = list(self.reading_order.ids); index = ids.index(chosen[0]); target = index + offset
+        if 0 <= target < len(ids):
+            ids[index], ids[target] = ids[target], ids[index]; self.save_reading_order(ids, chosen[0])
+
+    def remove_reading_order(self):
+        chosen = self.order_tree.selection()
+        if chosen and self.reading_order: self.save_reading_order([x for x in self.reading_order.ids if x != chosen[0]])
+
+    def reset_reading_order(self):
+        if self.busy or not self.snapshot or 'readingOrder' not in self.snapshot: return
+        if messagebox.askyesno('Telefon sırasını al', 'Bilgisayardaki sıra taslağı yerine son alınan telefon sırası kullanılsın mı?', parent=self.root):
+            try:
+                ids = list(self.snapshot['readingOrder'])
+                path = self.device_folder(self.serial) / 'reading-order.json'
+                atomic_write(path, encode({'expectedSeriesIds': ids, 'seriesIds': ids}))
+                self.reading_order = ReadingOrderDraft(path, self.snapshot); self.draw_reading_order()
+            except (ValueError, OSError) as error: self.status.set(str(error))
+
+    def export_reading_order(self):
+        if not self.reading_order: return
+        try: self.write_file(reading_order_json(self.reading_order.ids, self.snapshot), 'okuma-sirasi.json')
+        except ValueError as error: self.status.set(str(error))
+
+    def import_reading_order(self):
+        if self.busy or not self.reading_order: return
+        path = filedialog.askopenfilename(filetypes=[('Okuma sırası JSON', '*.json')])
+        if not path: return
+        try:
+            with open(path, 'rb') as stream: self.preview_reading_order(stream.read(4 * 1024 * 1024 + 1))
+        except (ValueError, OSError) as error: self.status.set(str(error))
+
+    def preview_reading_order(self, content):
+        if self.busy or not self.reading_order: return
+        serial = self.serial; draft = self.reading_order
+        ids = parse_reading_order(content, self.snapshot)
+        rows = {row['id']: row['title'] for row in self.snapshot['library']['records']}
+        preview = '\n'.join(f'{index + 1}. {rows[identity]}' for index, identity in enumerate(ids[:20]))
+        if len(ids) > 20: preview += f'\n… ve {len(ids) - 20} seri daha'
+        if messagebox.askyesno('Okuma sırası önizleme', f'{len(ids)} seri:\n{preview}\n\nMevcut sıra taslağı değiştirilsin mi? Kütüphane ve okuma durumları korunur.', parent=self.root):
+            if self.busy or self.serial != serial or self.reading_order is not draft:
+                self.status.set('Telefon/veriler önizleme sırasında değişti veya aktarım sürüyor; JSON dosyasını yeniden içe aktar.'); return
+            self.save_reading_order(ids)
 
     def change_close_to_tray(self):
         previous = self.preferences.close_to_tray
@@ -753,6 +850,12 @@ class Window:
         selected = self.ai_series.selection() if serial == self.serial else ()
         if serial != self.serial: self.ai_manual.set(False)
         self.serial = serial; self.snapshot = snapshot; self.drafts = drafts
+        try:
+            order = ReadingOrderDraft(self.device_folder(serial) / 'reading-order.json', snapshot)
+            order.reconcile(snapshot); self.reading_order = order
+        except (OSError, ValueError):
+            self.reading_order = None; warning = 'Okuma sırası taslağı açılamadı/kaydedilemedi; dosya korunuyor.'
+        self.draw_reading_order()
         self.ai_cache_key = None; self.clear_ai_preview()
         self.ai_series.delete(*self.ai_series.get_children())
         for row in snapshot['library']['records']:
@@ -780,8 +883,13 @@ class Window:
             self.status.set(f"Kapak aktarımı doğrulandı. {pending} kapak aktarım bekliyor.")
         self.update_cover_buttons()
         if action == "read" and not warning: self.root.after(0, self.transfer_manual_covers)
+        if action == 'reading_order' and self.queue_transfer_edits:
+            self.queue_transfer_edits = False
+            if self.reading_order and self.reading_order.ids == snapshot.get('readingOrder') and drafts.changes():
+                self.launch('edit', payload={'changes': drafts.changes()})
 
     def failed(self, message):
+        self.queue_transfer_edits = False
         self.busy = False; self.status.set(message)
         for item in self.buttons: item.configure(state="normal")
         self.update_cover_buttons()
@@ -980,6 +1088,12 @@ class Window:
 
     def transfer(self):
         if self.stash() is False: return
+        if getattr(self, 'reading_order', None):
+            try: job = self.reading_order.job(self.snapshot)
+            except ValueError as error: self.status.set(str(error)); return
+            if job:
+                self.queue_transfer_edits = bool(self.drafts and self.drafts.changes())
+                self.launch('reading_order', payload=job); return
         if not self.drafts or not self.drafts.changes(): self.status.set("Aktarılacak taslak yok."); return
         self.launch("edit", payload={"changes": self.drafts.changes()})
 
@@ -990,7 +1104,7 @@ class Window:
         try:
             with open(path, "rb") as stream: snapshot = read_backup(stream.read(32 * 1024 * 1024 + 1))
             if messagebox.askyesno("Yedeği geri yükle", "Mevcut telefon verileri korunacak; yalnızca eksikler eklenecek. Seçilen yedeği aktar?"):
-                self.launch("restore", payload={"backup": snapshot})
+                self.launch("restore", payload={"backup": {key: value for key, value in snapshot.items() if key != 'readingOrder'}})
         except (ValueError, OSError) as error: self.status.set(str(error))
 
     def write_file(self, data, name):
@@ -1001,7 +1115,7 @@ class Window:
 
     def export_backup(self, zipped):
         if not self.snapshot: self.status.set("Önce telefondan veri al."); return
-        self.write_file(backup_zip(self.snapshot) if zipped else encode(self.snapshot), "manhwa-tam." + ("zip" if zipped else "json"))
+        self.write_file(backup_zip(self.snapshot) if zipped else encode({key: value for key, value in self.snapshot.items() if key != 'readingOrder'}), "manhwa-tam." + ("zip" if zipped else "json"))
 
     def package(self):
         status = next((key for key, label in STATUSES.items() if label == self.ai_status.get()), "ALL")

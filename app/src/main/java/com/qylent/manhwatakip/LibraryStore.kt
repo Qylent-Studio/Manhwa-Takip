@@ -10,7 +10,7 @@ import java.io.Closeable
 data class ImportResult(val added: Int, val skipped: Int)
 
 class LibraryStore(context: Context, databaseName: String = "library.db") : Closeable {
-    private val helper = object : SQLiteOpenHelper(context.applicationContext, databaseName, null, 6) {
+    private val helper = object : SQLiteOpenHelper(context.applicationContext, databaseName, null, 7) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE series (
                 id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL,
@@ -23,9 +23,11 @@ class LibraryStore(context: Context, databaseName: String = "library.db") : Clos
             createDeletedSeries(db)
             createCategories(db)
             createHistory(db)
+            createReadingOrder(db)
         }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            check(oldVersion in 1..5 && newVersion == 6) { "Desteklenmeyen veri geçişi." }
+            check(oldVersion in 1..6 && newVersion == 7) { "Desteklenmeyen veri geçişi." }
+            if (oldVersion == 6) { createReadingOrder(db); return }
             if (oldVersion == 1) createBridgeOutbox(db)
             if (oldVersion < 3) createDeletedSeries(db)
             val columns = db.rawQuery("PRAGMA table_info(series)", null).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(1)) } }
@@ -40,6 +42,7 @@ class LibraryStore(context: Context, databaseName: String = "library.db") : Clos
                 names.forEachIndexed { index, key -> db.execSQL("UPDATE categories SET position=? WHERE folded=?", arrayOf<Any>(index, key)) }
             }
             createHistory(db)
+            createReadingOrder(db)
         }
     }.apply { setWriteAheadLoggingEnabled(true) }
 
@@ -57,7 +60,30 @@ class LibraryStore(context: Context, databaseName: String = "library.db") : Clos
         try {
             require(get(entry.id) == entry) { "Kayıt silme onayından sonra değişti veya bulunamadı. Seriyi yeniden aç; hiçbir kayıt silinmedi." }
             check(db.delete("series", "id = ?", arrayOf(entry.id)) == 1)
+            db.delete("reading_order", "series_id = ?", arrayOf(entry.id))
             db.insertWithOnConflict("deleted_series", null, ContentValues().apply { put("id", entry.id) }, SQLiteDatabase.CONFLICT_IGNORE)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    private fun createReadingOrder(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE reading_order (series_id TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL)")
+    }
+
+    fun readingOrder(): List<String> = helper.readableDatabase.rawQuery(
+        "SELECT reading_order.series_id FROM reading_order INNER JOIN series ON series.id = reading_order.series_id ORDER BY reading_order.position ASC", null
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    fun replaceReadingOrder(expected: List<String>, ids: List<String>) {
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            ReadingOrder.checkExpected(expected, readingOrder())
+            ReadingOrder.validate(ids, all())
+            db.delete("reading_order", null, null)
+            ids.forEachIndexed { index, id ->
+                db.insertOrThrow("reading_order", null, ContentValues().apply { put("series_id", id); put("position", index) })
+            }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -228,6 +254,9 @@ class LibraryStore(context: Context, databaseName: String = "library.db") : Clos
     fun history(seriesId: String? = null): List<ProgressChange> = helper.readableDatabase.query("reading_history", null,
         if (seriesId == null) null else "series_id=?", seriesId?.let { arrayOf(it) }, null, null, "at DESC, id DESC").use { cursor ->
         buildList { while (cursor.moveToNext()) add(ProgressChange(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getLong(4), cursor.getString(5))) }
+    }
+    fun lastReadTimes(): Map<String, Long> = helper.readableDatabase.rawQuery("SELECT series_id, MAX(at) FROM reading_history GROUP BY series_id", null).use { cursor ->
+        buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getLong(1)) }
     }
     fun updateChapter(expected: Series, chapter: String): Series = applyProposal(AiProposal(expected, expected.copy(lastChapter = chapter)))
     fun undoProgress(expected: Series, changeId: String): Series {

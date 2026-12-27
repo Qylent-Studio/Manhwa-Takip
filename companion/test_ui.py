@@ -14,6 +14,111 @@ from test_companion import snapshot
 
 
 class DesktopUiTests(unittest.TestCase):
+    def test_reading_order_import_confirmation_cannot_follow_a_device_switch(self):
+        self.load(); app = self.window
+        data = dict(app.snapshot, readingOrder=[])
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        from core import reading_order_json
+        content = reading_order_json([data['library']['records'][0]['id']], data)
+        def switched(*args, **kwargs):
+            app.loaded('other-fixture', copy.deepcopy(data), Drafts(Path(self.folder.name) / 'other-drafts.json'), None, 'read')
+            return True
+        with patch('app.messagebox.askyesno', side_effect=switched): app.preview_reading_order(content)
+        self.assertEqual(app.reading_order.ids, [])
+        self.assertIn('yeniden', app.status.get())
+
+    def test_reading_order_controls_fit_minimum_window_and_keyboard_navigation(self):
+        self.load(); app = self.window
+        app.tabs.select(app.order_page); self.root.geometry('1000x680'); self.root.update()
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+        for widget in descendants(app.order_page):
+            if isinstance(widget, ttk.Button):
+                self.assertTrue(widget.winfo_ismapped(), widget.cget('text'))
+                self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(), app.order_page.winfo_rooty() + app.order_page.winfo_height(), widget.cget('text'))
+        self.root.focus_force(); app.order_available.focus_set(); self.root.update()
+        self.assertIs(self.root.focus_get(), app.order_available)
+
+    def test_reading_order_deleted_entries_removable_one_at_a_time_and_reset_recovers_corrupt_draft(self):
+        self.load(); app = self.window
+        data = dict(app.snapshot, readingOrder=[])
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        ids = [row['id'] for row in data['library']['records']]
+        app.save_reading_order(ids)
+        empty = copy.deepcopy(data); empty['library']['records'] = []
+        app.loaded('fixture', empty, app.drafts, None, 'read')
+        app.order_tree.selection_set(ids[0]); app.remove_reading_order()
+        self.assertEqual(app.reading_order.ids, [ids[1]])
+        app.order_tree.selection_set(ids[1]); app.remove_reading_order()
+        self.assertEqual(app.reading_order.ids, [])
+        path = app.reading_order.path; path.write_text('{bad')
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        self.assertIsNone(app.reading_order)
+        with patch('app.messagebox.askyesno', return_value=True): app.reset_reading_order()
+        self.assertEqual(app.reading_order.ids, [])
+
+    def test_old_phone_still_transfers_series_edits_without_queue_changes(self):
+        self.load(); app = self.window
+        row = app.snapshot['library']['records'][0]
+        app.drafts.save(row, {'lastChapter': '9'})
+        with patch.object(app, 'launch') as launch:
+            app.transfer()
+            launch.assert_called_once_with('edit', payload={'changes': app.drafts.changes()})
+
+    def test_reading_order_add_move_remove_export_and_transfer_preserve_library(self):
+        self.load(); app = self.window
+        data = copy.deepcopy(app.snapshot); data['readingOrder'] = []
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        original = copy.deepcopy(app.snapshot['library'])
+        ids = [row['id'] for row in data['library']['records']]
+        for identity in ids:
+            app.order_available.selection_set(identity); app.add_reading_order()
+        app.order_tree.selection_set(ids[1]); app.move_reading_order(-1)
+        self.assertEqual(app.reading_order.ids, list(reversed(ids)))
+        with patch.object(app, 'write_file') as write:
+            app.export_reading_order()
+            from core import parse_reading_order
+            self.assertEqual(parse_reading_order(write.call_args.args[0], data), list(reversed(ids)))
+        with patch.object(app, 'launch') as launch:
+            app.transfer()
+            launch.assert_called_once_with('reading_order', payload={'expectedSeriesIds': [], 'seriesIds': list(reversed(ids))})
+        app.order_tree.selection_set(ids[0]); app.remove_reading_order()
+        self.assertEqual(app.reading_order.ids, [ids[1]])
+        self.assertEqual(app.snapshot['library'], original)
+
+    def test_reading_order_import_cancel_and_accept_preview(self):
+        self.load(); app = self.window
+        data = dict(app.snapshot, readingOrder=[])
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        identity = data['library']['records'][0]['id']
+        from core import reading_order_json
+        content = reading_order_json([identity], data)
+        with patch('app.messagebox.askyesno', return_value=False): app.preview_reading_order(content)
+        self.assertEqual(app.reading_order.ids, [])
+        with patch('app.messagebox.askyesno', return_value=True): app.preview_reading_order(content)
+        self.assertEqual(app.reading_order.ids, [identity])
+
+    def test_reading_order_verified_reply_continues_edits_and_lost_reply_keeps_draft(self):
+        self.load(); app = self.window
+        data = dict(app.snapshot, readingOrder=[])
+        app.loaded('fixture', data, app.drafts, None, 'read')
+        row = data['library']['records'][0]; identity = row['id']
+        app.save_reading_order([identity]); app.drafts.save(row, {'lastChapter': '9'})
+        with patch.object(app, 'launch') as launch:
+            app.transfer()
+            launch.assert_called_once_with('reading_order', payload={'expectedSeriesIds': [], 'seriesIds': [identity]})
+        app.loaded('fixture', data, app.drafts, 'İşlem yanıtı kayboldu', 'reading_order')
+        self.assertEqual(app.reading_order.ids, [identity])
+        self.assertIsNotNone(app.reading_order.job(data))
+        app.queue_transfer_edits = True
+        confirmed = dict(data, readingOrder=[identity])
+        with patch.object(app, 'launch') as launch:
+            app.loaded('fixture', confirmed, app.drafts, None, 'reading_order')
+            launch.assert_called_once_with('edit', payload={'changes': app.drafts.changes()})
+        self.assertIsNone(app.reading_order.job(confirmed))
+
     def test_theme_change_preserves_unsaved_editor_cards_and_selection(self):
         self.load(); app = self.window
         identity = app.snapshot['library']['records'][0]['id']
@@ -230,7 +335,7 @@ class DesktopUiTests(unittest.TestCase):
 
     def test_sidebar_respects_unavailable_page_and_keeps_selection_in_sync(self):
         app = self.window
-        self.assertEqual(len(app.nav_buttons), 5)
+        self.assertEqual(len(app.nav_buttons), 6)
         self.assertEqual(app.tabs.tab(app.connections_page, 'text'), 'Bağlantılar')
         self.assertFalse(app.nav_buttons[3].instate(['disabled']))
         app.nav_buttons[3].invoke()

@@ -56,7 +56,7 @@ class SelectedFeaturesUiTest {
                 org.junit.Assert.assertEquals(2, app.store.history(entry.id).size)
             }
             prefs.viewMode = "list"; prefs.favoritesOnly = false
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withHint("Seri ara")).perform(replaceText(entry.alternativeTitles.single()), closeSoftKeyboard())
                 onView(withText(entry.title)).check(matches(isDisplayed()))
                 scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
@@ -99,7 +99,7 @@ class SelectedFeaturesUiTest {
         val prefs = AppPreferences(context); val mode = prefs.viewMode; val fav = prefs.favoritesOnly
         prefs.viewMode = "list"; prefs.favoritesOnly = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withHint("Seri ara")).perform(replaceText(entry.title), closeSoftKeyboard())
                 onView(withText("Seç")).perform(click())
                 onView(allOf(withText("Seç"), isAssignableFrom(android.widget.CheckBox::class.java))).perform(click())

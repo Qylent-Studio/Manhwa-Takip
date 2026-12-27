@@ -15,15 +15,16 @@ import androidx.activity.ComponentActivity
 
 /** Small shared native view helpers; library behavior lives outside the screens. */
 object Ui {
-    var dark = false
-    val ink get() = Color.parseColor(if (dark) "#EDF3F8" else "#162438")
-    val muted get() = Color.parseColor(if (dark) "#A9B9C6" else "#4C6077")
-    val accent get() = Color.parseColor(if (dark) "#4CC7DF" else "#0563C1")
-    val green get() = accent // Compatibility for existing secondary screens.
-    val rule get() = Color.parseColor(if (dark) "#34424D" else "#B7C5D6")
-    val paper get() = Color.parseColor(if (dark) "#0D1216" else "#EDF2F8")
-    val panel get() = Color.parseColor(if (dark) "#192128" else "#DEE6F1")
-    val userBubble get() = Color.parseColor(if (dark) "#253541" else "#CADBED")
+    internal var tokens = ThemeCatalog.resolve(ThemeCatalog.CLASSIC, false, null)
+    val dark get() = tokens.dark
+    val ink get() = tokens.ink
+    val muted get() = tokens.muted
+    val accent get() = tokens.accent
+    val green get() = tokens.actionInk
+    val rule get() = tokens.rule
+    val paper get() = tokens.paper
+    val panel get() = tokens.panel
+    val userBubble get() = tokens.userBubble
     fun categoryColor(id: String): Int = when (id) {
         "blue" -> if (dark) Color.rgb(145, 192, 238) else Color.rgb(38, 85, 132)
         "amber" -> if (dark) Color.rgb(231, 194, 119) else Color.rgb(121, 80, 16)
@@ -93,7 +94,7 @@ object Ui {
         text = value; isAllCaps = false; textSize = 15f
         minHeight = activity.dp(48)
         setPadding(activity.dp(16), activity.dp(10), activity.dp(16), activity.dp(10))
-        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(muted, if (primary) (if (dark) paper else Color.WHITE) else accent)))
+        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(muted, if (primary) tokens.onAccent else tokens.actionInk)))
         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(userBubble),
             android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(-android.R.attr.state_enabled), surface(panel))
@@ -113,7 +114,7 @@ object Ui {
     }
 
     fun surface(color: Int = panel) = GradientDrawable().apply {
-        setColor(color); cornerRadius = 20f
+        setColor(color); cornerRadius = tokens.radius
         setStroke(1, rule)
     }
 
@@ -144,30 +145,84 @@ object Ui {
         column.addView(text(activity, name, 13f, true).apply { setTextColor(muted) })
         gap(activity, column, 6)
     }
+
+    fun section(activity: Activity, column: LinearLayout, name: String): TextView {
+        gap(activity, column, 22)
+        val heading = text(activity, name, 17f, true).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
+        column.addView(heading)
+        gap(activity, column, 10)
+        return heading
+    }
+
+    /** Turns a CheckBox or RadioButton into a filled chip; checked state stays native for accessibility. */
+    fun <T : CompoundButton> chip(activity: Activity, button: T, label: String): T = button.apply {
+        text = label; textSize = 14f; buttonDrawable = null; gravity = Gravity.CENTER
+        minHeight = activity.dp(48); minimumHeight = activity.dp(48)
+        setPadding(activity.dp(14), activity.dp(6), activity.dp(14), activity.dp(6))
+        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(tokens.onAccent, ink)))
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(userBubble),
+            android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), surface(accent))
+                addState(intArrayOf(), surface(panel))
+            }, null)
+    }
+
+    /** One saved site: initial, name, address and a native check box on the right. */
+    fun siteRow(activity: Activity, site: ReadingSite, count: Int, toggled: (Boolean) -> Unit) = LinearLayout(activity).apply {
+        gravity = Gravity.CENTER_VERTICAL; background = surface()
+        setPadding(activity.dp(12), activity.dp(4), activity.dp(8), activity.dp(4))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = activity.dp(8) }
+        val name = ReadingSites.name(site.host)
+        addView(text(activity, name.take(1).uppercase(java.util.Locale.forLanguageTag("tr-TR")), 15f, true).apply {
+            gravity = Gravity.CENTER; background = surface(userBubble); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(activity.dp(34), activity.dp(34)))
+        addView(CheckBox(activity).apply {
+            val detail = listOfNotNull(site.host.takeIf { it != name }, if (count > 0) "$count seri" else "serisi yok").joinToString(" · ")
+            text = android.text.SpannableString("$name\n$detail").apply {
+                setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, name.length, 0)
+                setSpan(android.text.style.RelativeSizeSpan(0.85f), name.length + 1, length, 0)
+                setSpan(android.text.style.ForegroundColorSpan(muted), name.length + 1, length, 0)
+            }
+            textSize = 15f; setTextColor(ink); minHeight = activity.dp(60); isSaveEnabled = false; tag = site.host
+            val box = buttonDrawable?.mutate()
+            buttonDrawable = null; setPadding(activity.dp(12), 0, 0, 0)
+            box?.setTint(accent)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, box, null)
+            isChecked = site.selected
+            setOnClickListener { toggled(isChecked) }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+    fun siteBoxes(rows: LinearLayout): List<CheckBox> = (0 until rows.childCount).mapNotNull { index ->
+        (rows.getChildAt(index) as? LinearLayout)?.let { row -> (0 until row.childCount).firstNotNullOfOrNull { row.getChildAt(it) as? CheckBox } }
+    }
 }
 
 abstract class LibraryActivity : ComponentActivity() {
-    private var createdDark = false
+    private lateinit var createdTokens: ThemeTokens
     private var createdTextSize = "normal"
+    private var createdLanguage = "tr"
     override fun attachBaseContext(newBase: android.content.Context) {
         val preferences = AppPreferences(newBase)
         createdTextSize = preferences.textSize
         val configuration = android.content.res.Configuration(newBase.resources.configuration)
         configuration.fontScale *= preferences.textScale
+        createdLanguage = AppLocale.current(preferences.language)
+        configuration.setLocale(java.util.Locale.forLanguageTag(createdLanguage))
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        createdDark = AppPreferences(this).isDark(this)
-        Ui.dark = createdDark
-        setTheme(if (createdDark) R.style.AppThemeDark else R.style.AppTheme)
+        createdTokens = AppPreferences(this).themeTokens(this)
+        Ui.tokens = createdTokens
+        setTheme(if (createdTokens.dark) R.style.AppThemeDark else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = if (createdDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        window.decorView.systemUiVisibility = if (createdTokens.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
     }
     override fun onResume() {
         super.onResume()
         val preferences = AppPreferences(this)
-        if (preferences.isDark(this) != createdDark || preferences.textSize != createdTextSize) recreate()
+        val current = preferences.themeTokens(this)
+        if (current != createdTokens || preferences.textSize != createdTextSize || AppLocale.current(preferences.language) != createdLanguage) recreate() else Ui.tokens = current
     }
     protected lateinit var page: LinearLayout
     private lateinit var loading: ProgressBar
@@ -179,7 +234,7 @@ abstract class LibraryActivity : ComponentActivity() {
     protected fun shell(title: String, back: Boolean = true) {
         page = Ui.page(this)
         val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (back) heading.addView(Ui.iconButton(this, R.drawable.ic_back, "Geri") { onBackPressedDispatcher.onBackPressed() }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
+        if (back) heading.addView(Ui.iconButton(this, R.drawable.ic_back, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
         heading.addView(Ui.text(this, title, 25f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             if (back) marginStart = with(Ui) { dp(12) }
         })
@@ -219,6 +274,11 @@ abstract class LibraryActivity : ComponentActivity() {
     }
 
     protected open fun onBusyChanged(active: Boolean) = Unit
+
+    protected fun openLink(url: String) {
+        try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)) }
+        catch (_: android.content.ActivityNotFoundException) { notice("Bağlantıyı açacak bir tarayıcı bulunamadı.") }
+    }
 
     protected fun notice(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
 }

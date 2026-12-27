@@ -162,8 +162,8 @@ class EditActivity : LibraryActivity() {
             saveState.metadataPending = app.networkExecutor.submit<SeriesMetadata> { SeriesMetadataFetcher().fetch(reading) }
             coverHandler.removeCallbacks(pollMetadata); coverHandler.post(pollMetadata)
         }
-        val fetch = Ui.button(this, "Kapağı getir / yenile") { requestCover(true) }
-        column.addView(fetch); actionButtons.add(fetch)
+        val fetch = Ui.button(this, getString(R.string.cover_refresh), true) {}.apply { minHeight = with(Ui) { dp(56) } }
+        column.addView(fetch, LinearLayout.LayoutParams(-1, -2)); actionButtons.add(fetch)
         val aiCover = Ui.button(this, "Türkçe kaynaklarda kapak ara") {}
         column.addView(aiCover); actionButtons.add(aiCover)
         val otherCover = Ui.button(this, "Farklı kaynaktan bul") {}
@@ -232,6 +232,7 @@ class EditActivity : LibraryActivity() {
                     }.show()
             }
         }
+        fetch.setOnClickListener { if (url.text.isBlank()) searchCover(false) else requestCover(true) }
         aiCover.setOnClickListener { searchCover(false) }
         otherCover.setOnClickListener { searchCover(true) }
         Ui.watch(url) {
@@ -267,6 +268,10 @@ class EditActivity : LibraryActivity() {
             }
             column.addView(button, column.indexOfChild(categorySummary) + 1); actionButtons.add(button)
             if (all.isEmpty()) categorySummary.text = "Ayarlar → Kategoriler menüsünden kategori oluşturabilirsin."
+            if (intent.getBooleanExtra("findTurkishCover", false) && !saveState.aiCoverRequested && !busy && saveState.pending == null) {
+                saveState.aiCoverRequested = true
+                searchCover(false)
+            }
         }
         fun section(name: String): LinearLayout {
             val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -308,9 +313,6 @@ class EditActivity : LibraryActivity() {
             "Türkçe kaynaktaki seri kapağı bulundu. Kontrol edip Kaydet'e dokun.\nKaynak: ${saveState.coverResult!!.seriesUrl}"
             else "Kaynağın kapağı hazır; seriyle birlikte kaydedilecek. Görselin dili kaynak siteye bağlıdır."
         if (saveState.aiCoverPending != null) { lockCover(); coverHandler.post(pollCover) }
-        if (intent.getBooleanExtra("findTurkishCover", false) && !saveState.aiCoverRequested) {
-            saveState.aiCoverRequested = true; aiCover.post { aiCover.performClick() }
-        }
         Ui.gap(this, column, 24)
     }
 
@@ -341,7 +343,11 @@ class EditActivity : LibraryActivity() {
         saveState.editRevision++
         val coverToSave = saveState.coverResult?.takeIf { coverCurrent() }
         val pending = (application as LibraryApplication).executor.submit<Series> {
-            val saved = if (proposal == null) store.save(entry) else store.applyProposal(AiProposal(proposal!!.before, entry), proposalToken?.takeIf { it.startsWith("mcp:") }?.removePrefix("mcp:"))
+            val saved = when {
+                proposal != null -> store.applyProposal(AiProposal(proposal!!.before, entry), proposalToken?.takeIf { it.startsWith("mcp:") }?.removePrefix("mcp:"))
+                intent.hasExtra("seriesId") -> store.applyProposal(AiProposal(baseline, entry))
+                else -> store.save(entry)
+            }
             coverToSave?.takeIf { saved.coverUrl == it.imageUrl }?.let { cover ->
                 runCatching { (application as LibraryApplication).covers.save(saved.id, cover.bytes) }.onFailure { saveState.archiveCleanupFailed = true }
             }

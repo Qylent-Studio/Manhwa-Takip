@@ -37,7 +37,7 @@ def decode(data, limit=MAX_BYTES):
 
 
 def validate_backup(root):
-    allowed = {"format", "version", "exportedAt", "library", "covers", "history", "chats", "activeChat", "preferences", "ai"}
+    allowed = {"format", "version", "exportedAt", "library", "covers", "history", "chats", "activeChat", "preferences", "ai", "readingOrder"}
     if not isinstance(root, dict) or root.get("format") != "manhwa-full" or root.get("version") != 1 or set(root) - allowed:
         raise ValueError("Anahtarsız tam yedek JSON/ZIP dosyası seç.")
     if not any(x in root for x in ("library", "chats", "preferences")): raise ValueError("Yedek içeriği boş.")
@@ -59,7 +59,71 @@ def validate_backup(root):
         if name in root and (not isinstance(root[name], list) or len(root[name]) > limit or any(not isinstance(x, dict) for x in root[name])): raise ValueError("Yedek içerik listesi geçersiz.")
     if "preferences" in root and not isinstance(root["preferences"], dict): raise ValueError("Ayarlar geçersiz.")
     if "ai" in root and (not isinstance(root["ai"], dict) or set(root["ai"]) - {"baseUrl", "model"}): raise ValueError("Parolasız yedek anahtar içeremez.")
+    if 'readingOrder' in root: validate_reading_ids(root['readingOrder'], root)
     return root
+
+
+def validate_reading_ids(ids, snapshot=None):
+    if not isinstance(ids, list) or len(ids) > 10000 or any(not isinstance(x, str) or not x for x in ids):
+        raise ValueError('Okuma sırası kimlik listesi geçersiz.')
+    if len(set(ids)) != len(ids): raise ValueError('Okuma sırasında yinelenen seri var.')
+    if snapshot is not None:
+        known = {row['id'] for row in snapshot.get('library', {}).get('records', [])}
+        if set(ids) - known: raise ValueError('Okuma sırasında kütüphanede bulunmayan seri var.')
+    return list(ids)
+
+
+def reading_order_json(ids, snapshot):
+    ids = validate_reading_ids(ids, snapshot)
+    rows = {row['id']: row for row in snapshot['library']['records']}
+    return encode({'format': 'manhwa-reading-order', 'version': 1, 'seriesIds': ids,
+                   'entries': [{'id': identity, 'title': rows[identity]['title']} for identity in ids]})
+
+
+def parse_reading_order(data, snapshot):
+    root = decode(data, 4 * 1024 * 1024)
+    if not isinstance(root, dict) or root.get('format') != 'manhwa-reading-order' or type(root.get('version')) is not int or root['version'] != 1 or set(root) - {'format', 'version', 'seriesIds', 'entries'}:
+        raise ValueError('Okuma sırası JSON biçimi/sürümü geçersiz.')
+    ids = validate_reading_ids(root.get('seriesIds'), snapshot)
+    if 'entries' in root:
+        entries = root['entries']
+        if not isinstance(entries, list) or len(entries) != len(ids) or any(not isinstance(row, dict) or set(row) != {'id', 'title'} or row['id'] != identity or not isinstance(row['title'], str) for row, identity in zip(entries, ids)):
+            raise ValueError('Okuma sırası başlıkları geçersiz.')
+    return ids
+
+
+class ReadingOrderDraft:
+    """Phone-specific local queue draft; never overwrite a changed phone queue."""
+    def __init__(self, path, snapshot):
+        self.path = Path(path)
+        saved = decode(self.path.read_bytes()) if self.path.exists() else None
+        if saved is not None:
+            if not isinstance(saved, dict) or set(saved) != {'expectedSeriesIds', 'seriesIds'}: raise ValueError('Okuma sırası taslağı geçersiz.')
+            self.before = validate_reading_ids(saved['expectedSeriesIds'])
+            self.ids = validate_reading_ids(saved['seriesIds'])
+        else:
+            self.before = validate_reading_ids(snapshot.get('readingOrder', []))
+            self.ids = list(self.before)
+
+    def replace(self, ids, snapshot):
+        ids = validate_reading_ids(ids)
+        removal_only = len(ids) < len(self.ids) and [identity for identity in self.ids if identity in ids] == ids
+        if not removal_only: validate_reading_ids(ids, snapshot)
+        atomic_write(self.path, encode({'expectedSeriesIds': self.before, 'seriesIds': ids}))
+        self.ids = ids
+
+    def reconcile(self, snapshot):
+        current = snapshot.get('readingOrder')
+        if current is not None and (self.ids == self.before or current == self.ids):
+            current = validate_reading_ids(current, snapshot)
+            atomic_write(self.path, encode({'expectedSeriesIds': current, 'seriesIds': current}))
+            self.before = list(current); self.ids = list(current)
+
+    def job(self, snapshot):
+        if self.ids == self.before: return None
+        if 'readingOrder' not in snapshot: raise ValueError('Okuma sırası için telefon uygulamasını güncelle.')
+        if snapshot['readingOrder'] != self.before: raise ValueError('Telefondaki okuma sırası değişmiş. Önce telefon sırasını al veya taslağı yeniden düzenle.')
+        return {'expectedSeriesIds': list(self.before), 'seriesIds': validate_reading_ids(self.ids, snapshot)}
 
 
 def read_backup(data):
@@ -84,7 +148,7 @@ def zip_files(files):
 
 
 def backup_zip(root):
-    data = encode(validate_backup(root))
+    data = encode({key: value for key, value in validate_backup(root).items() if key != 'readingOrder'})
     if len(data) > MAX_BYTES: raise ValueError("Yedek 32 MB sınırını aşıyor.")
     return zip_files({"backup.json": data})
 

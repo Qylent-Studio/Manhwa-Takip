@@ -4,4 +4,27 @@
     <string name="chapter_missing">Henüz bölüm belirtilmedi</string>
     <string name="chapter_number">Bölüm %1$s</string>
     <string name="series_summary">%1$s · %2$s</string>
+    <string name="app_settings">Uygulama ayarları</string>
+    <string name="settings_title">Ayarlar</string>
+    <string name="appearance_title">Görünüm</string>
+    <string name="theme_title">Uygulama teması</string>
+    <string name="choose_theme">Tema seç</string>
+    <string name="app_language">Uygulama dili</string>
+    <string name="system_default">Sistem</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="apply_theme">Uygula</string>
+    <string name="classic_theme">Klasik</string>
+    <string name="theme_dark_variant">Koyu görünüm</string>
+    <string name="home_title">Devam et</string>
+    <string name="ai_title">AI</string>
+    <string name="sites_title">Siteler</string>
+    <string name="library_title">Kütüphane</string>
+    <string name="history_title">Geçmiş</string>
+    <string name="reading_history">Okuma geçmişi</string>
+    <string name="nav_description">Gezinme: %1$s</string>
+    <string name="chat_title">AI sohbeti</string>
+    <string name="ai_settings_title">AI ayarları</string>
+    <string name="chat_tools">Sohbet araçları</string>
+    <string name="cover_refresh">Kapağı getir / yenile</string>
+    <string name="back">Geri</string>
 </resources>

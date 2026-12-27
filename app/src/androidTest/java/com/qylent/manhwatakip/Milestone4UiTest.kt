@@ -35,7 +35,7 @@ class Milestone4UiTest {
         val prefix = "M4 IŞIK ${System.nanoTime()}"
         val fixtures = ReadingStatus.entries.map { app.store.save(Series(title = "$prefix ${it.name}", status = it)) }
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withHint("Seri ara")).perform(replaceText(prefix.lowercase(java.util.Locale.forLanguageTag("tr-TR"))), closeSoftKeyboard())
                 val labels = listOf("Okunacak", "Okunan", "Ara verilen", "Bırakılan", "Tamamlandı")
                 labels.forEachIndexed { index, label ->

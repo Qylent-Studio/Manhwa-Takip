@@ -66,11 +66,12 @@ class SettingsActivity : LibraryActivity() {
     private fun render() {
         actionButtons.clear()
         groupBack.isEnabled = group != null
-        shell("Ayarlar")
+        shell(getString(R.string.settings_title))
         val column = Ui.scroll(this, page)
         when (group) {
             "library" -> {
                 Ui.label(this, column, "Kütüphane")
+                settingRow(column, "Okuma sırası", "Önce hangisini okuyacağını belirle; ayrı JSON aktar", R.drawable.ic_library) { open(ReadingOrderActivity::class.java) }
                 settingRow(column, "Kategoriler", "Oluştur, renk seç ve sırala", R.drawable.ic_library) { open(CategoriesActivity::class.java) }
                 settingRow(column, "İstatistikler", "Kayıtlı okuma verilerini görüntüle", R.drawable.ic_history) { open(StatsActivity::class.java) }
             }
@@ -108,10 +109,12 @@ class SettingsActivity : LibraryActivity() {
                         actionButtons.add(this)
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
                 }
-                column.addView(themes)
+                if (AppPreferences(this).appearance().themeId == ThemeCatalog.CLASSIC) column.addView(themes)
+                else column.addView(Ui.button(this, ThemeCatalog.preset(AppPreferences(this).appearance().themeId)!!.name) { open(ThemePickerActivity::class.java) })
                 Ui.label(this, column, "Günlük ayarlar")
-                settingRow(column, "Görünüm", "Yazı boyutu ve satır başına kart", R.drawable.ic_settings) { open(AppSettingsActivity::class.java) }
+                settingRow(column, getString(R.string.appearance_title), "Tema, dil, yazı boyutu ve satır başına kart", R.drawable.ic_settings) { open(AppSettingsActivity::class.java) }
                 settingRow(column, "Kütüphane", "Kategoriler ve istatistikler", R.drawable.ic_library) { showGroup("library") }
+                settingRow(column, "Okuma geçmişi", "Bölüm değişikliklerini gör veya geri al", R.drawable.ic_history) { open(HistoryActivity::class.java) }
                 settingRow(column, "Yedekleme", "Yedek al veya geri yükle", R.drawable.ic_backup) { showGroup("backup") }
                 Ui.gap(this, column, 12)
                 val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

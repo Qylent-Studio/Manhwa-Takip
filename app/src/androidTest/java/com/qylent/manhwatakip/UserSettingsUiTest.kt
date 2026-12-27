@@ -111,7 +111,7 @@ class UserSettingsUiTest {
             }
             assertEquals(names, app.store.get(entry.id)!!.categories)
             assertEquals(ReadingStatus.READING, app.store.get(entry.id)!!.status)
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withHint("Seri ara")).perform(replaceText(prefix), closeSoftKeyboard())
                 openLibraryFilters()
                 onView(withText(names[0])).perform(scrollTo(), click())

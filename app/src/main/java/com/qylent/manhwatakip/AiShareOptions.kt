@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 enum class AiShareField { STATUS, CHAPTER, OPINION, CATEGORIES, NOTES, REASONS, URL, HISTORY }
 
-data class AiShareOptions(val fields: Set<AiShareField>, val selectedIds: Set<String>? = null)
+data class AiShareOptions(val fields: Set<AiShareField>, val selectedIds: Set<String>? = null, val exampleSites: List<String> = emptyList())
 
 // Construct the allowed projection first; downstream text and aggregates only see this data.
 internal fun Series.aiShareProjection(fields: Set<AiShareField>, legacy: Boolean): JSONObject = JSONObject().put("title", title).apply {

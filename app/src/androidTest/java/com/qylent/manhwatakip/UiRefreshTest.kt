@@ -29,15 +29,16 @@ class UiRefreshTest {
     @After fun cleanup() { IdlingRegistry.getInstance().unregister(idle); idle.close(); if (::chats.isInitialized) chats.close() }
 
     @Test fun navigationKeepsCurrentScreenAndChatDraft() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withContentDescription("Gezinme: Kütüphane")).perform(click())
             onView(withHint("Seri ara")).check(matches(isDisplayed()))
-            onView(withContentDescription("Gezinme: AI sohbeti")).perform(click())
+            onView(withContentDescription("Gezinme: AI")).perform(click())
+            onView(withContentDescription("AI sohbeti")).perform(click())
             onView(allOf(withText("AI"), isDescendantOfA(withTagValue(equalTo("libraryNavigation" as Any))))).check(matches(isDisplayed()))
             onView(withHint("Mesaj, seri adı veya bağlantısı")).perform(replaceText("Korunan taslak"), closeSoftKeyboard())
-            onView(withContentDescription("Gezinme: AI sohbeti")).perform(click())
+            onView(withContentDescription("Gezinme: AI")).perform(click())
             onView(withHint("Mesaj, seri adı veya bağlantısı")).check(matches(withText("Korunan taslak")))
-            pressBack()
+            pressBack(); pressBack()
             onView(withHint("Seri ara")).check(matches(isDisplayed()))
         }
     }
@@ -47,7 +48,7 @@ class UiRefreshTest {
         val prefix = "UI yenileme ${System.nanoTime()}"
         val rows = (1..2).map { app.store.save(Series(title = "$prefix $it")) }
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withContentDescription("Seri ekle")).check(matches(isDisplayed()))
                 onView(withHint("Seri ara")).perform(replaceText(prefix), closeSoftKeyboard())
                 onView(withText("Seç")).perform(click())
@@ -69,7 +70,7 @@ class UiRefreshTest {
     }
 
     @Test fun backExitsSelectionWithoutDrawerAndNeverWrites() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withText("Seç")).perform(click())
             onView(withContentDescription("Menüyü aç")).check(doesNotExist())
             onView(withText("Seçimden çık")).check(matches(isDisplayed()))
@@ -98,7 +99,7 @@ class UiRefreshTest {
             prefs.viewMode = "grid"
             listOf("light", "dark").forEach { selected ->
                 prefs.theme = selected
-                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                     onView(withContentDescription("Gezinme: Kütüphane")).check(matches(isDisplayed()))
                     onView(withContentDescription("Liste / ızgara görünümü")).perform(click())
                     assertEquals("list", prefs.viewMode)
@@ -119,7 +120,7 @@ class UiRefreshTest {
     }
 
     @Test fun emptyResultsKeepSelectionActionsSafe() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withHint("Seri ara")).perform(replaceText("Hiç bulunmayan ${System.nanoTime()}"), closeSoftKeyboard())
             onView(withText("Seç")).perform(click())
             onView(withText("Hepsini seç")).check(matches(not(isEnabled())))
@@ -153,7 +154,7 @@ class UiRefreshTest {
         try {
             device.executeShellCommand("wm size ${360 * density / 160}x${640 * density / 160}")
             device.setOrientationLeft(); device.waitForIdle()
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 // UiDevice idle does not imply asynchronous Activity rotation is complete.
                 val deadline = System.nanoTime() + 10_000_000_000L
                 var ready = false
@@ -187,7 +188,7 @@ class UiRefreshTest {
     }
 
     @Test fun exitingSelectionRefreshesVisibleModeSummary() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(LibraryListActivity::class.java).use {
             onView(withText("Seç")).perform(click())
             onView(withText(containsString("Seçim açık"))).check(matches(isDisplayed()))
             onView(withText("Seçimden çık")).perform(click())
@@ -201,7 +202,7 @@ class UiRefreshTest {
         val finished = java.util.concurrent.CountDownLatch(1)
         val row = app.store.save(Series(title = "Geçici UI kapak ${System.nanoTime()}"))
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                 onView(withText("Seç")).perform(click())
                 val worker = java.util.concurrent.Executor { job -> app.networkExecutor.execute { try { job.run() } finally { finished.countDown() } } }
                 assertTrue(app.bulkCovers.start(listOf(row), worker, {
@@ -246,7 +247,7 @@ class UiRefreshTest {
             prefs.favoritesOnly = false; prefs.viewMode = "grid"
             listOf("light", "dark").forEach { selected ->
                 prefs.theme = selected
-                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                ActivityScenario.launch(LibraryListActivity::class.java).use { scenario ->
                     onView(withHint("Seri ara")).perform(replaceText("Arayüz örneği"), closeSoftKeyboard())
                     device.waitForIdle()
                     assertTrue(device.takeScreenshot(java.io.File(app.getExternalFilesDir(null), "ui-refresh-$selected-library.png")))

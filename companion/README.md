@@ -24,6 +24,9 @@ Arayüz okuma takibine odaklıdır: Okuma alanım ekranında kapaklı kartlar, b
 - Okuma alanım kartından düzenle; **Telefona aktar** seç. Telefon kayıt sürümü değişmişse tüm paket reddedilir. AI/MCP ve AI JSON içe aktarma onayı korunur.
 - Yedekler JSON/ZIP kaydedilir veya telefona eksikleri eklemek için aktarılır. Yedekler parolasızdır; API/eşleştirme anahtarları dahil değildir.
 - AI paylaşımı durum filtresi, okuma profili/geçmiş, öneri veya özet amacıyla JSON/ZIP üretir. Sohbetler ve anahtarlar dahil olmaz; harici hizmete kendiliğinden göndermez.
+- **Okuma sırası**: kütüphaneden seri seçip ekle; Yukarı/Aşağı ile sırala, Sıradan çıkar ile yalnızca listeden kaldır. Telefon başına kalıcı taslak **Telefona aktar** ile gönderilir; telefonda sıra değişmişse otomatik ezilmez. Önce **Telefondan yenile**, ardından gerekirse **Telefon sırasını al** ile son telefon sırasına dön. Sıra ve seri düzenlemeleri birlikte bekliyorsa önce sıra, ardından seri düzenlemeleri ayrı doğrulanan işlemlerle aktarılır; ikinci işlem hata verirse uygulanmış sıra geri alınmaz.
+- **JSON kaydet** yalnızca sıralı seri kimlikleri ve adlarını `okuma-sirasi.json` olarak yazar. **JSON içe aktar** sıralamayı önizleme/onayla yerel taslağa alır; bilinmeyen/yinelenen kimlikler reddedilir, seri kaydı veya okuma durumu değişmez. Bu özellik güncel Android uygulamasının `readingOrder` desteğini gerektirir; eski telefon sürümünde sıra aktarımı yapılmaz.
+- Okuma sırası genel kütüphane/tam yedek ve MCP JSON sözleşmesini değiştirmez; taşımak/yedeklemek için ayrı **okuma-sirasi.json** dosyasını kullan.
 
 Telefon 0.8.0+ olmalıdır. Uygulama açıkken yalnızca bir yetkili fiziksel USB telefon bağla; emülatör/TCP bağlantılar otomatik seçilmez. Telefon ekranı aktarım süresince kısa süre açılır.
 

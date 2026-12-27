@@ -1,9 +1,7 @@
 package com.qylent.manhwatakip
 
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -27,10 +25,7 @@ class DetailActivity : LibraryActivity() {
         shell("Seri detayı")
         val actions = LinearLayout(this)
         if (entry.url.isNotBlank()) {
-            val read = Ui.button(this, "Okumaya git", true) {
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.url)).addCategory(Intent.CATEGORY_BROWSABLE)) }
-                catch (_: ActivityNotFoundException) { notice("Bağlantıyı açacak bir tarayıcı bulunamadı.") }
-            }
+            val read = Ui.button(this, "Okumaya git", true) { openLink(entry.url) }
             actions.addView(read, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             actionButtons.add(read)
         }
@@ -54,35 +49,16 @@ class DetailActivity : LibraryActivity() {
         column.addView(pin); actionButtons.add(pin)
         val history = Ui.button(this, "Okuma geçmişi") { startActivity(Intent(this, HistoryActivity::class.java).putExtra("seriesId", entry.id)) }
         column.addView(history); actionButtons.add(history)
-        val turkishCover = Ui.button(this, "Türkçe kaynaklarda kapak ara") {
+        val turkishCover = Ui.button(this, getString(R.string.cover_refresh), true) {
             startActivity(Intent(this, EditActivity::class.java).putExtra("seriesId", entry.id).putExtra("findTurkishCover", true))
-        }
-        column.addView(turkishCover); actionButtons.add(turkishCover)
+        }.apply { minHeight = with(Ui) { dp(56) } }
+        column.addView(turkishCover, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); actionButtons.add(turkishCover)
         val chapter = Ui.button(this, "Bölüm gir") {
             val input = Ui.input(this, "Son okunan bölüm", 20).apply { setText(entry.lastChapter); keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,") }
             AlertDialog.Builder(this).setTitle(entry.title).setView(input).setNegativeButton("Vazgeç", null)
                 .setPositiveButton("Kaydet") { _, _ -> io({ store.updateChapter(entry, input.text.toString()) }) { reload() } }.show()
         }
         column.addView(chapter); actionButtons.add(chapter)
-        if (entry.url.isNotBlank()) {
-            val fetch = Ui.button(this, "Kapağı getir / yenile") {}
-            fetch.setOnClickListener {
-                if (busy) return@setOnClickListener
-                fetch.isEnabled = false; fetch.text = "Kapak getiriliyor…"
-                app.networkExecutor.execute {
-                    val result = runCatching { CoverFetcher().fetch(entry.url).also { CoverStore.decode(it.bytes).recycle() } }
-                    runOnUiThread {
-                        if (isDestroyed || isFinishing) return@runOnUiThread
-                        fetch.isEnabled = true; fetch.text = "Kapağı getir / yenile"
-                        result.fold({ cover -> io({
-                            store.applyProposal(AiProposal(entry, entry.copy(coverUrl = cover.imageUrl)))
-                            app.covers.save(entry.id, cover.bytes)
-                        }) { reload() } }, { notice(if (it is IllegalArgumentException) it.message ?: "Kapak alınamadı." else "Kapak alınamadı; mevcut bilgiler korunuyor.") })
-                    }
-                }
-            }
-            column.addView(fetch); actionButtons.add(fetch)
-        }
         fun field(label: String, value: String) {
             Ui.label(this, column, label)
             column.addView(Ui.text(this, value.ifBlank { "Belirtilmedi" }).apply { setTextIsSelectable(true) })

@@ -45,8 +45,36 @@ class AppearanceSettingsTest {
     private fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)
         (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
 
+    @Test fun previewBackAndApply() {
+        prefs.edit().remove("appearance").commit()
+        ActivityScenario.launch(AppSettingsActivity::class.java).use {
+            onView(withText("Tema seç")).perform(click())
+            onView(withText("AMOLED Black")).perform(scrollTo(), click())
+            pressBack()
+            assertFalse(prefs.contains("appearance"))
+            onView(withText("Tema seç")).perform(click())
+            onView(withText("AMOLED Black")).perform(scrollTo(), click())
+            onView(withText("Uygula")).perform(click())
+            onIdle()
+            assertEquals("amoled_black", AppPreferences(app).appearance().themeId)
+        }
+    }
+
+    @Test fun legacyBackupDoesNotOverwriteAppearance() {
+        val name = "appearance-legacy-${System.nanoTime()}"
+        val target = AppPreferences(app, name)
+        try {
+            val legacy = target.backup()
+            assertEquals("dark", legacy.getString("theme"))
+            target.saveAppearance(AppearanceSelection("amoled_black"))
+            target.importMissing(legacy)
+            assertEquals("dark", target.theme)
+            assertEquals("amoled_black", target.appearance().themeId)
+        } finally { app.deleteSharedPreferences(name) }
+    }
+
     @Test fun selectingTwoColumnsPersistsAndUpdatesExistingLibraryOnReturn() {
-        ActivityScenario.launch(MainActivity::class.java).use { library ->
+        ActivityScenario.launch(LibraryListActivity::class.java).use { library ->
             onIdle()
             library.onActivity { assertEquals(3, descendants(it.window.decorView).filterIsInstance<GridView>().single().numColumns) }
             onView(withContentDescription("Gezinme: Ayarlar")).perform(click())
@@ -108,7 +136,7 @@ class AppearanceSettingsTest {
 
     @Test fun textChangeAppliesOnReturnAndMultipliesSystemScaleWithoutCompounding() {
         val systemScale = app.resources.configuration.fontScale
-        ActivityScenario.launch(MainActivity::class.java).use { library ->
+        ActivityScenario.launch(LibraryListActivity::class.java).use { library ->
             var originalInputSize = 0f
             library.onActivity { originalInputSize = descendants(it.window.decorView).filterIsInstance<android.widget.EditText>().first { v -> v.hint == "Seri ara" }.textSize }
             onView(withContentDescription("Gezinme: Ayarlar")).perform(click())

@@ -26,8 +26,12 @@ object AiShareTestSupport {
         scenario.onActivity { text = ViewModelProvider(it)[ChatGptActivity.State::class.java].output!! }
         return text // Full snapshot, never the 12,000-character display preview.
     }
+    fun generate(goal: String) {
+        onView(withText(goal)).perform(scrollTo(), click())
+        onView(withText("Önizlemeyi oluştur")).perform(scrollTo(), click())
+    }
     fun unavailable() {
-        actions.forEach { onView(withText(it)).check(matches(not(isEnabled()))) }
+        actions.forEach { onView(withText(it)).check(matches(org.hamcrest.Matchers.allOf(not(isEnabled()), not(isDisplayed())))) }
         onView(withHint("ChatGPT JSON çıktısı")).check(matches(withText("")))
     }
     fun approveImport(text: String) {
@@ -100,7 +104,7 @@ object AiShareTestSupport {
             onView(withText("Son bölüm")).perform(scrollTo(), click())
             onView(withText("Nedenler")).perform(scrollTo(), click())
             select(app, ids); filter("Okunuyor")
-            onView(withText("Yeni öneri için dışa aktar")).perform(scrollTo(), click())
+            AiShareTestSupport.generate("Yeni seri öner")
         }
         fun assertProjection(text: String, chapter: String = "17") {
             val root = JSONObject(text); val rows = root.getJSONArray("series")

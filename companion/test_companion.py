@@ -315,6 +315,7 @@ class CompanionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             window = Window.__new__(Window); window.folder = Path(folder); window.stash = Mock(return_value=True)
             window.categories = Mock(); window.draw_list = Mock(); window.bind_form = Mock(); window.buttons = []; window.status = Mock()
+            window.draw_reading_order = Mock()
             window.serial = None; window.ai_series = Mock(); window.ai_manual = Mock(); window.clear_ai_preview = Mock()
             window.ai_series.get_children.return_value = []
             drafts = Drafts(Path(folder) / "drafts.json"); drafts.save(snapshot()["library"]["records"][0], {"lastChapter": "9"})

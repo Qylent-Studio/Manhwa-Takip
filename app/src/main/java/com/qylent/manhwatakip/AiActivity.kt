@@ -76,7 +76,10 @@ class AiActivity : LibraryActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shell("AI sohbeti")
+        shell(getString(R.string.chat_title))
+        (page.getChildAt(0) as LinearLayout).addView(Ui.iconButton(this, R.drawable.ic_settings, getString(R.string.ai_settings_title)) {
+            if (!busy && state.pending == null) startActivity(Intent(this, AiSettingsActivity::class.java))
+        }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val column = Ui.scroll(this, page)
         if (landscape) {
@@ -95,10 +98,10 @@ class AiActivity : LibraryActivity() {
         chatActions.addView(newChat, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         chatActions.addView(history, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         actionButtons.addAll(listOf(newChat, history))
-        chatActions.addView(Ui.iconButton(this, R.drawable.ic_more, "Sohbet araçları") { showChatTools() }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
+        chatActions.addView(Ui.iconButton(this, R.drawable.ic_more, getString(R.string.chat_tools)) { showChatTools() }, LinearLayout.LayoutParams(with(Ui) { dp(48) }, with(Ui) { dp(48) }))
         if (landscape) column.addView(chatActions) else page.addView(chatActions, 2)
         column.addView(Ui.button(this, "AI Paylaşımı") {
-            if (!busy && state.pending == null) startActivity(Intent(this, ChatGptActivity::class.java))
+            if (!busy && state.pending == null) LibraryNavigation.open(this, LibraryNavigation.Destination.AI)
         }.also { actionButtons.add(it) })
         scroll = column.parent as ScrollView
         conversation = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; contentDescription = "Sohbet mesajları" }
@@ -136,7 +139,7 @@ class AiActivity : LibraryActivity() {
         actions.addView(send, if (landscape) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, with(Ui) { dp(48) }))
         actionButtons.add(send)
-        page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.CHAT) { !busy && state.pending == null })
+        page.addView(LibraryNavigation.create(this, LibraryNavigation.Destination.AI) { !busy && state.pending == null })
         renderReply(); lock(state.pending != null)
         if (!state.initialized) io({ app.chats.active() }) { saved ->
             if (saved != null) restoreChat(saved)
@@ -146,8 +149,8 @@ class AiActivity : LibraryActivity() {
 
     private fun showChatTools() {
         if (state.pending != null || busy) return
-        AlertDialog.Builder(this).setTitle("Sohbet araçları")
-            .setItems(arrayOf("Seri bilgisi hazırla", "Kapak ara", "Kişisel öneri iste", "Ayarlar")) { _, which ->
+        AlertDialog.Builder(this).setTitle(R.string.chat_tools)
+            .setItems(arrayOf("Seri bilgisi hazırla", "Kapak ara", "Kişisel öneri iste")) { _, which ->
                 if (state.pending != null || busy) return@setItems
                 when (which) {
                     0 -> {
@@ -164,7 +167,6 @@ class AiActivity : LibraryActivity() {
                             }.show()
                     }
                     2 -> message.setText("Kütüphanemdeki beğenilerim, sevme/sevmeme ve bırakma nedenlerime göre kişisel manhwa önerileri ver. ${message.text}".take(4000))
-                    3 -> startActivity(Intent(this, SettingsActivity::class.java))
                 }
             }.show()
     }

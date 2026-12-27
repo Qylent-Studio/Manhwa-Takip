@@ -28,7 +28,7 @@ class AiStoreTest {
         val before = Series(title = "Eski kütüphane", notes = "Eski sürüm notu", lastChapter = "15")
         LibraryStore(context, name).use { it.save(before) }
         context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use {
-            it.execSQL("DROP TABLE bridge_decisions"); it.execSQL("DROP TABLE deleted_series"); it.version = 1
+            it.execSQL("DROP TABLE bridge_decisions"); it.execSQL("DROP TABLE deleted_series"); it.execSQL("DROP TABLE reading_order"); it.version = 1
         }
         LibraryStore(context, name).use {
             assertEquals(before, it.get(before.id))
@@ -42,7 +42,7 @@ class AiStoreTest {
         val before = Series(title = "Sürüm iki testi", notes = "Korunacak")
         LibraryStore(context, name).use { it.save(before); it.recordBridgeRejection("pending-decision") }
         context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use {
-            it.execSQL("DROP TABLE deleted_series"); it.version = 2
+            it.execSQL("DROP TABLE deleted_series"); it.execSQL("DROP TABLE reading_order"); it.version = 2
         }
         LibraryStore(context, name).use {
             assertEquals(before, it.get(before.id))

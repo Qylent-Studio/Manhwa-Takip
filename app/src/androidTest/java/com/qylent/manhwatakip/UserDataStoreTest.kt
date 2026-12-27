@@ -36,7 +36,7 @@ class UserDataStoreTest {
         try {
             LibraryStore(context, name).use { it.save(before); it.save(deleted); it.delete(deleted); it.recordBridgeRejection("keep-decision") }
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use {
-                it.execSQL("ALTER TABLE series DROP COLUMN categories"); it.execSQL("DROP TABLE categories"); it.version = 3
+                it.execSQL("ALTER TABLE series DROP COLUMN categories"); it.execSQL("DROP TABLE categories"); it.execSQL("DROP TABLE reading_order"); it.version = 3
             }
             LibraryStore(context, name).use {
                 assertEquals(before, it.get(before.id)); assertEquals(mapOf("keep-decision" to "rejected"), it.bridgeDecisions())
